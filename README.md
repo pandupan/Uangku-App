@@ -30,29 +30,36 @@ Secara bawaan aplikasi memakai backend produksi. Untuk backend lokal, salin `.en
 
 **Jangan menaruh rahasia di repo ini.** Kunci AI, email, dan Google hanya milik server. Semua nilai `EXPO_PUBLIC_*` bisa dibaca siapa pun dari dalam APK.
 
-## Membuat APK rilis
+## Rilis otomatis
 
-1. Simpan kunci penandatangan di luar repo.
-2. Isi `~/.gradle/gradle.properties` (di Windows: `C:\Users\<nama>\.gradle\gradle.properties`):
+Setiap push ke `main` diuji, dibangun, ditandatangani, lalu diterbitkan di [Releases](https://github.com/pandupan/Uangku-App/releases). Nomor versinya naik sendiri: 1.0.1, 1.0.2, dan seterusnya. Untuk loncat versi, ubah `version` di `app.json`, misalnya menjadi `1.1.0`.
 
-   ```properties
-   UANGKU_STORE_FILE=D:/projects/uangku-kunci/uangku-release.keystore
-   UANGKU_STORE_PASSWORD=...
-   UANGKU_KEY_ALIAS=uangku
-   UANGKU_KEY_PASSWORD=...
-   ```
+Perubahan yang hanya menyentuh berkas `.md`, `.env.example`, atau `.gitignore` tidak membuat rilis.
 
-3. Naikkan `version` dan `android.versionCode` di `app.json`, lalu:
+Sekali saja di awal, isi dua secret di **Settings > Secrets and variables > Actions**:
 
-   ```bash
-   npx expo prebuild --platform android
-   cd android
-   ./gradlew :app:assembleRelease      # Windows: gradlew.bat :app:assembleRelease
-   ```
+| Nama | Isi |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Isi berkas keystore dalam base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | Kata sandi keystore |
 
-APK ada di `android/app/build/outputs/apk/release/`. Tanpa kunci di atas, build memakai kunci debug dan hanya cocok untuk percobaan.
+Untuk menyalin keystore sebagai base64 di Windows (PowerShell):
 
-Pembaruan hanya bisa dipasang di atas versi lama bila ditandatangani dengan kunci yang sama, jadi cadangkan kunci dan kata sandinya.
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\lokasi\uangku-release.keystore")) | Set-Clipboard
+```
+
+Cadangkan keystore dan kata sandinya di luar GitHub. Secret tidak bisa dibaca kembali, dan pembaruan hanya bisa dipasang bila memakai kunci yang sama.
+
+## Membuat APK di komputer sendiri
+
+```bash
+npx expo prebuild --platform android
+cd android
+./gradlew :app:assembleRelease      # Windows: gradlew.bat :app:assembleRelease
+```
+
+APK ada di `android/app/build/outputs/apk/release/`. Secara bawaan ia memakai kunci debug dan hanya cocok untuk percobaan. Untuk memakai kunci rilis, isi `UANGKU_STORE_FILE`, `UANGKU_STORE_PASSWORD`, `UANGKU_KEY_ALIAS`, dan `UANGKU_KEY_PASSWORD` di `gradle.properties` milik akun komputermu, jangan di dalam repo.
 
 ## Struktur
 
@@ -63,6 +70,7 @@ Pembaruan hanya bisa dipasang di atas versi lama bila ditandatangani dengan kunc
 | `src/components` | Komponen dasar bertema UangKU |
 | `src/lib` | API, sesi, format, dan aturan transaksi beserta tesnya |
 | `plugins` | Penandatanganan rilis untuk Gradle |
+| `scripts` | Nomor versi dan tanda tangan untuk rilis otomatis |
 
 ## Login Google
 
