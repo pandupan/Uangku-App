@@ -3,7 +3,7 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { HeartHandshake, House, Mic, Pencil, Plus, ReceiptText, Settings, Wallet, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { T } from '@/components/text';
@@ -82,27 +82,24 @@ export function RecordButton() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {open ? (
-        <Animated.View entering={FadeIn.duration(140)} exiting={FadeOut.duration(120)} style={StyleSheet.absoluteFill}>
-          <Pressable style={styles.scrim} accessibilityLabel="Tutup menu catat" onPress={() => setOpen(false)} />
-        </Animated.View>
+        <Pressable style={styles.scrim} accessibilityLabel="Tutup menu catat" onPress={() => setOpen(false)} />
       ) : null}
       <View style={[styles.record, { bottom }]} pointerEvents="box-none">
         {open
-          ? ACTIONS.map(({ label, icon: Icon, color, href, testID }, i) => (
-              <Animated.View key={href} entering={FadeInDown.duration(160).delay((1 - i) * 40)}>
-                <Pressable
-                  testID={testID}
-                  accessibilityRole="button"
-                  style={[sticker.sm, styles.action, { backgroundColor: color }]}
-                  onPress={() => {
-                    setOpen(false);
-                    router.push(href);
-                  }}
-                >
-                  <Icon size={19} color={colors.ink} strokeWidth={2.5} />
-                  <T weight="extrabold" size={15} color={colors.ink}>{label}</T>
-                </Pressable>
-              </Animated.View>
+          ? ACTIONS.map(({ label, icon: Icon, color, href, testID }) => (
+              <Pressable
+                key={href}
+                testID={testID}
+                accessibilityRole="button"
+                style={[sticker.sm, styles.action, { backgroundColor: color }]}
+                onPress={() => {
+                  setOpen(false);
+                  router.push(href);
+                }}
+              >
+                <Icon size={19} color={colors.ink} strokeWidth={2.5} />
+                <T weight="extrabold" size={15} color={colors.ink}>{label}</T>
+              </Pressable>
             ))
           : null}
         <Pressable testID="fab" accessibilityRole="button" accessibilityLabel={open ? 'Tutup menu catat' : 'Catat transaksi'} accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={[sticker.md, styles.fab]}>
@@ -119,7 +116,7 @@ const styles = StyleSheet.create({
   pill: { width: 50, height: 30, borderRadius: 999, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   pillActive: { backgroundColor: colors.yellow, borderColor: colors.ink },
   dot: { position: 'absolute', top: -7, right: 0, minWidth: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.ink, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center' },
-  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
+  scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.6)' },
   record: { position: 'absolute', right: 18, alignItems: 'flex-end', gap: 12 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingHorizontal: 18, borderRadius: 999 },
   fab: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' },

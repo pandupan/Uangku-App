@@ -118,7 +118,7 @@ function BalanceCard({ data }: { data: Dashboard }) {
             <WalletIcon icon={w.icon} type={w.type} size="sm" />
             <View style={{ flex: 1 }}>
               <T size={11.5} weight="bold" color="#42404D" numberOfLines={1}>{w.name}</T>
-              <T size={12.5} weight="extrabold" money color={colors.ink} numberOfLines={1}>{rupiah(w.balance)}</T>
+              <T size={12.5} weight="extrabold" money color={colors.ink} adjustsFontSizeToFit numberOfLines={1}>{rupiah(w.balance)}</T>
             </View>
           </Pressable>
         ))}
