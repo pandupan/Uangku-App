@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "UangKU",
+    "slug": "uangku",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "uangku",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#161618",
+    "platforms": ["android", "web"],
+    "android": {
+      "package": "com.pandupan.uangku",
+      "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "backgroundColor": "#372C44",
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png"
+      },
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "web": { "output": "single", "bundler": "metro" },
+    "plugins": [
+      "expo-router",
+      ["expo-splash-screen", { "backgroundColor": "#161618", "image": "./assets/splash.png", "imageWidth": 140 }],
+      ["expo-audio", { "microphonePermission": "UangKU memakai mikrofon untuk mencatat transaksi lewat suara.", "enableBackgroundPlayback": false }],
+      ["expo-image-picker", { "photosPermission": "UangKU memakai foto pilihanmu sebagai bukti transaksi.", "cameraPermission": false, "microphonePermission": "UangKU memakai mikrofon untuk mencatat transaksi lewat suara." }],
+      ["expo-secure-store", { "configureAndroidBackup": true }],
+      "expo-font",
+      "expo-image",
+      "expo-sharing",
+      "expo-web-browser",
+      "./plugins/with-release-signing"
+    ],
+    "experiments": { "typedRoutes": true, "reactCompiler": true }
+  }
+}
