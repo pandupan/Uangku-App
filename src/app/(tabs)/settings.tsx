@@ -1,168 +1,158 @@
+import { useMutation } from '@tanstack/react-query';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
-import { Camera, ChevronRight, Download, HeartHandshake, LogOut, Send, type LucideIcon } from 'lucide-react-native';
+import { CircleAlert, CircleCheck, Download, HeartHandshake, Link2, LogOut, Mail, Pencil, Users } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Badge } from '@/components/badges';
-import { Button } from '@/components/button';
-import { Card, SectionTitle } from '@/components/card';
-import { Notice, Skeleton } from '@/components/feedback';
-import { Field, Input, Toggle } from '@/components/fields';
+import { CoupleArt } from '@/components/brand';
+import { Button, IconButton, TextLink } from '@/components/button';
+import { Loading, Notice } from '@/components/feedback';
+import { Toggle } from '@/components/fields';
 import { Avatar } from '@/components/icons';
-import { usePhotoUpload } from '@/components/photo-field';
-import { TabScreen } from '@/components/screen';
+import { Line, Menu, MenuLink, MenuRow, Panel } from '@/components/panel';
+import { Screen } from '@/components/screen';
 import { ConfirmSheet } from '@/components/sheet';
 import { T } from '@/components/text';
-import { VerifyEmail } from '@/features/verify-email';
-import { api } from '@/lib/api';
-import { authClient, runAuth } from '@/lib/auth';
-import { currentMonth, rupiah } from '@/lib/format';
-import { errorText, useActiveCouple, useProfile, useSave } from '@/lib/queries';
-import type { User } from '@/lib/types';
-import { useRefresh } from '@/lib/use-refresh';
-import { colors, TOUCH } from '@/theme';
+import { authClient, linkGoogle, runAuth, useVerifyEmail } from '@/lib/auth';
+import { currentMonth } from '@/lib/format';
+import { open } from '@/lib/nav';
+import { errorText, useApp, useDashboard, useProfile } from '@/lib/queries';
+import { setCoupleMode } from '@/lib/store';
+import type { CoupleInfo, User } from '@/lib/types';
+import { colors } from '@/theme';
 
-export default function Settings() {
-  const { data, error } = useProfile();
-  const refresh = useRefresh();
-  const couple = useActiveCouple();
-  const user = data?.user;
-  return (
-    <TabScreen eyebrow="Akun & Preferensi" title="Pengaturan" {...refresh}>
-      <Notice tone="error" text={errorText(error)} />
-      {user ? (
-        <>
-          <Profile key={user.id} user={user} />
-          {user.emailVerified ? null : <VerifyEmail email={user.email} />}
-          <Card style={{ paddingVertical: 6 }}>
-            <LinkRow icon={HeartHandshake} title="Ruang Pasangan" text={couple ? (couple.partnerName ? `Bersama ${couple.partnerName}` : 'Menunggu pasangan bergabung') : 'Belum terhubung'} onPress={() => router.navigate('/couple')} />
-            <View style={styles.line} />
-            <LinkRow icon={Download} title="Ekspor Data" text="Unduh riwayat sebagai CSV atau JSON" onPress={() => router.push({ pathname: '/export', params: { month: currentMonth() } })} />
-          </Card>
-          <Recap user={user} />
-        </>
-      ) : error ? null : <><Skeleton height={230} /><Skeleton height={130} /></>}
-      <Logout />
-      <T size={12} color={colors.muted} center>UangKU {Constants.expoConfig?.version}</T>
-    </TabScreen>
-  );
+function describeRecap(user?: User): string {
+  const active = [user?.emailWeeklyRecap === false ? null : 'mingguan', user?.emailMonthlyRecap === false ? null : 'bulanan'].filter(Boolean);
+  return active.length > 0 ? `Dikirim ${active.join(' dan ')}` : 'Mati';
 }
 
-function Profile({ user }: { user: User }) {
-  const [name, setName] = useState(user.name);
-  const save = useSave((patch: Partial<User>) => api.patch('/api/profile', patch));
-  const photo = usePhotoUpload('avatar', (image) => save.mutateAsync({ image }));
-  const trimmed = name.trim();
-  return (
-    <Card style={{ gap: 16 }}>
-      <View style={styles.row}>
-        <Avatar name={user.name} image={user.image} size={60} />
-        <View style={{ flex: 1 }}>
-          <T weight="display" size={18} numberOfLines={1}>{user.name}</T>
-          <T size={13} color={colors.muted} numberOfLines={1}>{user.email}</T>
-          <View style={{ flexDirection: 'row', marginTop: 5 }}>
-            <Badge label={user.emailVerified ? 'Email terverifikasi' : 'Email belum terverifikasi'} color={user.emailVerified ? colors.mint : colors.yellow} />
-          </View>
-        </View>
-      </View>
-      <Button label="Ganti Foto" icon={Camera} color={colors.cream} loading={photo.uploading} onPress={() => void photo.start()} />
-      <Notice tone="error" text={photo.error} />
-      <Field label="Nama Lengkap">
-        <Input testID="profile-name" value={name} onChangeText={setName} maxLength={100} autoComplete="name" />
-      </Field>
-      <Notice tone="error" text={errorText(save.error)} />
-      {trimmed && trimmed !== user.name ? <Button testID="profile-save" label="Simpan Nama" loading={save.isPending} onPress={() => save.mutate({ name: trimmed })} /> : null}
-    </Card>
-  );
+function describeCouple(couple: CoupleInfo | null): string {
+  if (!couple) return 'Undang pasanganmu';
+  return couple.partnerName ? couple.name : 'Menunggu pasanganmu bergabung';
 }
 
-function LinkRow({ icon: Icon, title, text, onPress }: { icon: LucideIcon; title: string; text: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.row, { minHeight: TOUCH + 14 }]}>
-      <Icon size={21} color={colors.yellow} />
-      <View style={{ flex: 1 }}>
-        <T weight="bold">{title}</T>
-        <T size={12.5} color={colors.muted}>{text}</T>
-      </View>
-      <ChevronRight size={20} color={colors.muted} />
-    </Pressable>
-  );
-}
-
-type Period = 'weekly' | 'monthly';
-type RecapResult = { sent: boolean; error?: string; preview?: { totalIncome: number; totalExpense: number; netCashflow: number } };
-const PERIODS: { id: Period; field: 'emailWeeklyRecap' | 'emailMonthlyRecap'; label: string; text: string }[] = [
-  { id: 'weekly', field: 'emailWeeklyRecap', label: 'Rekap Mingguan', text: 'Ringkasan 7 hari terakhir tiap akhir pekan' },
-  { id: 'monthly', field: 'emailMonthlyRecap', label: 'Rekap Bulanan', text: 'Ringkasan arus kas tiap awal bulan' },
-];
-
-function Recap({ user }: { user: User }) {
-  const save = useSave((patch: Partial<User>) => api.patch('/api/profile', patch));
-  const send = useSave((period: Period) => api.post<RecapResult>('/api/reports/send-recap', { period }));
-  const result = send.data;
-  return (
-    <Card style={{ gap: 14 }}>
-      <SectionTitle title="Rekap Email" text="Hanya dikirim kalau ada transaksi pada periodenya" />
-      {PERIODS.map(({ id, field, label, text }) => (
-        <Toggle
-          key={id}
-          label={label}
-          text={text}
-          value={(save.isPending ? save.variables?.[field] : undefined) ?? user[field] ?? true}
-          disabled={save.isPending}
-          onChange={(next) => save.mutate({ [field]: next })}
-        />
-      ))}
-      <Notice tone="error" text={errorText(save.error)} />
-      <View style={styles.wrap}>
-        {PERIODS.map(({ id, label }) => (
-          <Button key={id} compact label={`Kirim ${label}`} icon={Send} color={colors.cream} loading={send.isPending && send.variables === id} disabled={send.isPending} onPress={() => send.mutate(id)} />
-        ))}
-      </View>
-      <Notice tone="error" text={errorText(send.error)} />
-      {result ? <Notice tone={result.sent ? 'success' : 'info'} text={result.sent ? `Rekap dikirim ke ${user.email}.` : (result.error ?? 'Email belum bisa dikirim ke alamat ini.')} /> : null}
-      {result?.preview ? (
-        <T size={13} color={colors.soft} money>
-          Masuk {rupiah(result.preview.totalIncome)} · Keluar {rupiah(result.preview.totalExpense)} · Bersih {rupiah(result.preview.netCashflow)}
-        </T>
-      ) : null}
-    </Card>
-  );
-}
-
-function Logout() {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const leave = async () => {
-    setBusy(true);
-    setError(await runAuth(() => authClient.signOut(), 'Belum bisa keluar. Coba lagi sebentar.'));
-    setBusy(false);
+export default function SettingsScreen() {
+  const { user, userId, couple, coupleMode, couplePending, friendRequests } = useApp();
+  const home = useDashboard(currentMonth());
+  const { data: profile, refetch } = useProfile();
+  const [asking, setAsking] = useState<'hide-couple' | 'logout' | null>(null);
+  const google = useMutation({
+    mutationFn: async () => {
+      await linkGoogle();
+      const { data } = await refetch();
+      if (!data?.linkedProviders?.includes('google')) throw new Error('Akun Google belum terhubung. Coba lagi nanti.');
+    },
+  });
+  if (!user) {
+    return <Screen title="Profil">{home.error ? <Notice text={errorText(home.error)} onRetry={() => void home.refetch()} /> : <Loading height={360} />}<LogoutButton onPress={() => setAsking('logout')} />{asking ? <LogoutSheet onClose={() => setAsking(null)} /> : null}</Screen>;
+  }
+  const toggleCouple = (enabled: boolean) => {
+    if (!enabled && couple) return setAsking('hide-couple');
+    setCoupleMode(userId, enabled);
+    if (enabled && !couple) open('/couple');
   };
   return (
-    <>
-      <Button testID="logout" label="Keluar" icon={LogOut} color={colors.orange} onPress={() => setOpen(true)} />
-      <ConfirmSheet
-        open={open}
-        title="Keluar dari akun?"
-        onClose={() => setOpen(false)}
-        actions={
+    <Screen title="Profil" testID="settings-page">
+      <ProfileCard user={user} />
+      <Panel style={styles.couple}>
+        <CoupleArt width={52} />
+        <View style={{ flex: 1 }}>
+          <Toggle testID="couple-mode-toggle" label="Mode Pasangan" text={couple?.partnerName ? `Bersama ${couple.partnerName}` : 'Atur uang berdua'} value={coupleMode} onChange={toggleCouple} />
+        </View>
+      </Panel>
+      <Menu>
+        <MenuLink testID="settings-open-friends-link" icon={Users} title="Teman" text={profile?.user.friendCode ? `Kodemu ${profile.user.friendCode}` : undefined} badge={friendRequests} onPress={() => open('/friends')} />
+        {coupleMode ? (
           <>
-            <Button label="Batal" color={colors.cream} disabled={busy} style={{ flex: 1 }} onPress={() => setOpen(false)} />
-            <Button testID="logout-confirm" label="Keluar" color={colors.orange} loading={busy} style={{ flex: 1 }} onPress={() => void leave()} />
+            <Line />
+            <MenuLink testID="settings-open-couple-link" icon={HeartHandshake} title="Berdua" text={describeCouple(couple)} badge={couplePending} onPress={() => open('/couple')} />
           </>
-        }
-      >
-        <T color={colors.soft}>Datamu tetap aman di server. Masuk lagi kapan saja dengan email dan kata sandi.</T>
-        <Notice tone="error" text={error} />
-      </ConfirmSheet>
-    </>
+        ) : null}
+      </Menu>
+      <Menu>
+        <MenuLink testID="settings-open-recap-link" icon={Mail} title="Rekap lewat email" text={describeRecap(profile?.user)} onPress={() => open('/recap')} />
+        <Line />
+        <MenuLink testID="open-export-btn" icon={Download} title="Unduh data" text="PDF, CSV, atau JSON" onPress={() => open('/export')} />
+        <Line />
+        <MenuRow testID="settings-google-card" icon={Link2} title="Akun Google" text="Masuk tanpa mengetik sandi">
+          {profile?.linkedProviders?.includes('google') ? (
+            <View style={styles.status} testID="settings-google-linked-badge">
+              <CircleCheck size={18} color={colors.mint} />
+              <T weight="bold" color={colors.mint}>Terhubung</T>
+            </View>
+          ) : (
+            <Button testID="settings-link-google-btn" label="Hubungkan" loading={google.isPending} disabled={!profile} onPress={() => google.mutate()} />
+          )}
+        </MenuRow>
+        <Notice text={errorText(google.error)} testID="settings-google-error" />
+      </Menu>
+      <LogoutButton onPress={() => setAsking('logout')} />
+      <T size={13} color={colors.muted} center>UangKU {Constants.expoConfig?.version}</T>
+      {asking === 'logout' ? <LogoutSheet onClose={() => setAsking(null)} /> : null}
+      {asking === 'hide-couple' ? (
+        <ConfirmSheet
+          testID="couple-mode-hide-confirm"
+          title="Matikan Mode Pasangan?"
+          text={['Hanya tampilannya yang disembunyikan di HP ini. Catatan kalian tetap aman dan bisa dimunculkan lagi.']}
+          confirmLabel="Sembunyikan"
+          onClose={() => setAsking(null)}
+          onConfirm={() => setCoupleMode(userId, false)}
+        >
+          <TextLink
+            label="Mau berpisah ruang? Akhiri di halaman Berdua"
+            onPress={() => {
+              setAsking(null);
+              open('/couple');
+            }}
+          />
+        </ConfirmSheet>
+      ) : null}
+    </Screen>
+  );
+}
+
+const LogoutButton = ({ onPress }: { onPress: () => void }) => <Button tone="danger" testID="settings-logout-btn" label="Keluar" icon={LogOut} onPress={onPress} />;
+
+const LogoutSheet = ({ onClose }: { onClose: () => void }) => (
+  <ConfirmSheet
+    testID="logout-confirm"
+    title="Keluar dari akun?"
+    text={['Catatanmu tetap aman. Masuk lagi kapan saja.']}
+    confirmLabel="Keluar"
+    onClose={onClose}
+    onConfirm={() => runAuth(() => authClient.signOut(), 'Belum berhasil keluar. Coba lagi ya.')}
+  />
+);
+
+function ProfileCard({ user }: { user: User }) {
+  const verify = useVerifyEmail();
+  const { emailVerified } = user;
+  const color = emailVerified ? colors.mint : colors.yellow;
+  const StatusIcon = emailVerified ? CircleCheck : CircleAlert;
+  return (
+    <Panel style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', gap: 14 }}>
+        <Avatar name={user.name} image={user.image} size={60} />
+        <View style={{ flex: 1 }}>
+          <T weight="display" size={20} testID="settings-user-name">{user.name}</T>
+          <T color={colors.soft}>{user.email}</T>
+          <View style={styles.status}>
+            <StatusIcon size={16} color={color} />
+            <T size={14} color={color}>{emailVerified ? 'Email terverifikasi' : 'Email belum terverifikasi'}</T>
+          </View>
+        </View>
+        <IconButton testID="settings-edit-btn" icon={Pencil} label="Ubah profil" onPress={() => open('/profile')} />
+      </View>
+      {verify.isSuccess ? <Notice tone="info" testID="settings-verification-sent" text={`Tautan verifikasi dikirim ke ${user.email}. Cek juga folder spam.`} /> : null}
+      {emailVerified || verify.isSuccess ? null : (
+        <Button testID="settings-resend-verification-btn" label="Kirim ulang tautan verifikasi" loading={verify.isPending} onPress={() => verify.mutate(user.email)} />
+      )}
+      <Notice text={errorText(verify.error)} />
+    </Panel>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  line: { height: 1, backgroundColor: colors.line },
+  couple: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

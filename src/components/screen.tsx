@@ -1,72 +1,117 @@
-import { router } from 'expo-router';
-import { ArrowLeft, X } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { ChevronLeft, X } from 'lucide-react-native';
+import { useCallback, useState, type ReactNode } from 'react';
+import { BackHandler, KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useRefresh } from '@/lib/queries';
 import { colors, GUTTER } from '@/theme';
-import { IconButton } from './button';
+import { Button, ButtonRow, IconButton } from './button';
 import { Pattern } from './pattern';
 import { T } from './text';
 
 export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-type TabScreenProps = { eyebrow: string; title: string; children: ReactNode; refreshing?: boolean; onRefresh?: () => void; trailing?: ReactNode };
+/** Kembali ke tab, melewati formulir yang masih terbuka di bawahnya. */
+export const goHome = () => (router.canDismiss() ? router.dismissAll() : router.replace('/'));
 
-/** Kerangka halaman tab: judul besar, tarik untuk memuat ulang, ruang untuk tombol catat. */
-export function TabScreen({ eyebrow, title, children, refreshing = false, onRefresh, trailing }: TabScreenProps) {
-  const insets = useSafeAreaInsets();
+/** Tempat untuk bilah bawah dan tombol Catat di layar tab. */
+export const TAB_SPACE = 112;
+
+export function PageHeader({ title, back, actions }: { title: string; back?: boolean; actions?: ReactNode }) {
   return (
-    <View style={styles.root}>
+    <View style={styles.pageHeader}>
+      {back ? <IconButton icon={ChevronLeft} label="Kembali" onPress={goBack} testID="back-btn" /> : null}
+      <T weight="display" size={24} numberOfLines={2} style={{ flex: 1 }} accessibilityRole="header">{title}</T>
+      {actions}
+    </View>
+  );
+}
+
+type ScreenProps = { title: string; children: ReactNode; /** Layar tingkat dua, dengan tombol kembali. */ back?: boolean; actions?: ReactNode; testID?: string };
+
+/** Kerangka halaman: judul, tarik untuk memuat ulang, isi yang bisa digulir. */
+export function Screen({ title, children, back, actions, testID }: ScreenProps) {
+  const insets = useSafeAreaInsets();
+  const { refreshing, onRefresh } = useRefresh();
+  return (
+    <View style={styles.root} testID={testID}>
       <Pattern name="plus" />
       <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: GUTTER, paddingBottom: 110, gap: 18 }}
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} progressViewOffset={insets.top} colors={[colors.ink]} progressBackgroundColor={colors.yellow} /> : undefined}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: insets.bottom + (back ? 32 : TAB_SPACE), gap: 16 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} progressViewOffset={insets.top} colors={[colors.ink]} progressBackgroundColor={colors.yellow} />}
       >
-        <TabHeader eyebrow={eyebrow} title={title} trailing={trailing} />
+        <PageHeader title={title} back={back} actions={actions} />
         {children}
       </ScrollView>
     </View>
   );
 }
 
-export function TabHeader({ eyebrow, title, trailing }: { eyebrow: string; title: string; trailing?: ReactNode }) {
-  return (
-    <View style={styles.tabHeader}>
-      <View style={{ flex: 1 }}>
-        <T weight="bold" size={12} color={colors.yellow}>{eyebrow}</T>
-        <T weight="display" size={28} accessibilityRole="header">{title}</T>
-      </View>
-      {trailing}
-    </View>
+/** Jalankan `handler` saat tombol kembali Android ditekan di layar ini. Hasil `true` menahan kepulangan. */
+export function useBackButton(handler: () => boolean) {
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', handler);
+      return () => subscription.remove();
+    }, [handler]),
   );
 }
 
-type FormScreenProps = { title: string; text?: string; children: ReactNode; footer?: ReactNode; back?: boolean };
+type FormScreenProps = {
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  onClose?: () => void;
+  /** Ada isian yang belum disimpan: permintaan tutup pertama bertanya dulu. */
+  dirty?: boolean;
+  locked?: boolean;
+  color?: string;
+  testID?: string;
+};
 
-/** Halaman formulir penuh: tombol simpan tetap terlihat di atas keyboard. */
-export function FormScreen({ title, text, children, footer, back }: FormScreenProps) {
+/** Halaman formulir penuh: tombol simpan tetap terlihat di atas papan ketik. */
+export function FormScreen({ title, children, footer, onClose = goBack, dirty = false, locked = false, color = colors.card, testID }: FormScreenProps) {
   const insets = useSafeAreaInsets();
+  const [asking, setAsking] = useState(false);
+  const close = () => {
+    if (locked) return;
+    if (dirty && !asking) setAsking(true);
+    else onClose();
+  };
+  useBackButton(() => {
+    close();
+    return true;
+  });
+
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.root, { paddingTop: insets.top }]}>
+    <KeyboardAvoidingView behavior="padding" style={[styles.root, { backgroundColor: color, paddingTop: insets.top }]} testID={testID}>
       <View style={styles.formHeader}>
-        <IconButton icon={back ? ArrowLeft : X} label={back ? 'Kembali' : 'Tutup'} color={colors.card} onPress={goBack} />
-        <View style={{ flex: 1 }}>
-          <T weight="display" size={21} accessibilityRole="header">{title}</T>
-          {text ? <T size={12} color={colors.muted}>{text}</T> : null}
-        </View>
+        <T weight="display" size={21} style={{ flex: 1 }} accessibilityRole="header">{title}</T>
+        <IconButton icon={X} label="Tutup" onPress={close} disabled={locked} testID="form-close" />
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: GUTTER, gap: 18, paddingBottom: footer ? 24 : insets.bottom + 24 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 6, paddingBottom: footer ? 20 : insets.bottom + 24, gap: 18 }}>
         {children}
       </ScrollView>
-      {footer ? <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>{footer}</View> : null}
+      {asking && dirty ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]} testID="discard-prompt">
+          <T weight="bold" center>Tutup tanpa menyimpan?</T>
+          <ButtonRow>
+            <Button fill tone="danger" testID="discard-confirm-btn" label="Buang isian" onPress={onClose} />
+            <Button fill tone="primary" testID="discard-keep-btn" label="Lanjut mengisi" onPress={() => setAsking(false)} />
+          </ButtonRow>
+        </View>
+      ) : footer ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>{footer}</View>
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  tabHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  formHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: GUTTER, paddingVertical: 12, borderBottomWidth: 2, borderColor: colors.ink, backgroundColor: colors.plum },
-  footer: { paddingHorizontal: GUTTER, paddingTop: 12, borderTopWidth: 2, borderColor: colors.ink, backgroundColor: colors.card, gap: 10 },
+  pageHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  formHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: GUTTER, paddingVertical: 10 },
+  footer: { gap: 10, paddingHorizontal: GUTTER, paddingTop: 10 },
 });

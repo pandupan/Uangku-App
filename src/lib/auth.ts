@@ -1,4 +1,5 @@
 import { expoClient } from '@better-auth/expo/client';
+import { useMutation } from '@tanstack/react-query';
 import { createAuthClient } from 'better-auth/react';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -26,29 +27,46 @@ export async function sessionHeaders(): Promise<Record<string, string>> {
   return cookie ? { ...originHeader, Cookie: cookie } : { ...originHeader };
 }
 
-const AUTH_MESSAGES: Record<string, string> = {
-  INVALID_EMAIL_OR_PASSWORD: 'Email atau kata sandi belum cocok. Periksa kembali lalu coba lagi.',
-  INVALID_EMAIL: 'Alamat email belum benar. Periksa kembali penulisannya.',
-  USER_ALREADY_EXISTS: 'Email ini sudah terdaftar. Silakan masuk.',
-  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'Email ini sudah terdaftar. Silakan masuk.',
-  PASSWORD_TOO_SHORT: 'Buat kata sandi minimal 8 karakter.',
-  PASSWORD_TOO_LONG: 'Kata sandi terlalu panjang.',
-  EMAIL_NOT_VERIFIED: 'Email kamu belum terverifikasi. Buka tautan di email dari UangKU dulu.',
-};
-
-type AuthError = { code?: string; message?: string; status?: number };
-
-export function authErrorMessage(error: AuthError, fallback: string): string {
-  if (error.status === 429) return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
-  return (error.code && AUTH_MESSAGES[error.code]) || error.message || fallback;
-}
-
-/** Jalankan satu permintaan akun. Mengembalikan pesan untuk pengguna bila gagal, atau null bila berhasil. */
-export async function runAuth(request: () => Promise<{ error: AuthError | null }>, fallback: string): Promise<string | null> {
-  try {
-    const { error } = await request();
-    return error ? authErrorMessage(error, fallback) : null;
-  } catch {
-    return 'Tidak dapat terhubung. Periksa koneksi internet lalu coba lagi.';
+/** Kegagalan akun dengan pesan untuk pengguna. `field` menunjuk kolom yang perlu diperbaiki. */
+export class AuthProblem extends Error {
+  constructor(message: string, readonly field?: string) {
+    super(message);
   }
 }
+
+/** Pesan asli server berbahasa Inggris, jadi diterjemahkan lewat kodenya. */
+const PROBLEMS: Record<string, { message: string; field?: string }> = {
+  INVALID_EMAIL: { field: 'email', message: 'Alamat emailnya belum benar. Cek lagi ya.' },
+  INVALID_EMAIL_OR_PASSWORD: { message: 'Email atau kata sandinya salah. Kalau dulu daftar lewat Google, pakai tombol Google di atas.' },
+  PASSWORD_TOO_LONG: { field: 'password', message: 'Kata sandinya terlalu panjang. Paling banyak 128 karakter.' },
+  PASSWORD_TOO_SHORT: { field: 'password', message: 'Kata sandinya minimal 8 karakter.' },
+  PROVIDER_NOT_FOUND: { message: 'Masuk dengan Google sedang tidak tersedia. Pakai email dulu ya.' },
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: { field: 'email', message: 'Email ini sudah terdaftar. Masuk saja, atau pakai email lain.' },
+};
+
+type AuthResult = { error: { code?: string; status?: number } | null };
+
+/** Better Auth mengembalikan kegagalan, bukan melemparnya. Di sini dijadikan `AuthProblem`. */
+export async function runAuth(request: () => Promise<AuthResult>, fallback = 'Belum berhasil. Coba lagi sebentar lagi ya.') {
+  const { error } = await request().catch((): AuthResult => ({ error: { status: 0 } }));
+  if (!error) return;
+  if (!error.status) throw new AuthProblem('Tidak ada koneksi internet. Cek lalu coba lagi.');
+  if (error.status === 429) throw new AuthProblem('Terlalu banyak percobaan. Tunggu satu menit, lalu coba lagi.');
+  const { message, field } = PROBLEMS[error.code ?? ''] ?? { message: fallback };
+  throw new AuthProblem(message, field);
+}
+
+/** Membuka Google di browser, lalu kembali ke layar `callbackURL` di aplikasi. */
+export async function signInWithGoogle(callbackURL: '/login' | '/register') {
+  await runAuth(() => authClient.signIn.social({ provider: 'google', callbackURL, errorCallbackURL: callbackURL }));
+  // Browser yang ditutup atau ditolak Google tidak dilaporkan sebagai kegagalan.
+  const { data } = await authClient.getSession();
+  if (!data) throw new AuthProblem('Masuk dengan Google belum selesai. Coba lagi, atau pakai email.');
+}
+
+export const linkGoogle = () =>
+  runAuth(() => authClient.linkSocial({ provider: 'google', callbackURL: '/settings', errorCallbackURL: '/settings' }), 'Akun Google belum bisa dihubungkan. Coba lagi nanti.');
+
+/** Tautan verifikasi dan kata sandi dibuka di web, karena emailnya bisa dibaca di perangkat lain. */
+export const useVerifyEmail = () =>
+  useMutation({ mutationFn: (email: string) => runAuth(() => authClient.sendVerificationEmail({ email, callbackURL: `${API_URL}/dashboard` }), 'Email verifikasi belum terkirim. Coba lagi nanti.') });

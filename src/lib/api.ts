@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 
 import { sessionHeaders } from './auth';
 import { API_URL } from './config';
+import type { AiResult } from './types';
+import { today } from './format';
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) {
@@ -11,7 +13,11 @@ export class ApiError extends Error {
   }
 }
 
-const OFFLINE_MESSAGE = 'Tidak dapat terhubung. Periksa koneksi internet lalu coba lagi.';
+const OFFLINE_MESSAGE = 'Tidak ada koneksi internet. Cek lalu coba lagi.';
+const SLOW_MESSAGE = 'Koneksinya terlalu lambat. Cek dulu apakah sudah tersimpan, lalu coba lagi.';
+const TIMEOUT_MS = 30_000;
+/** Unggahan dan bacaan AI boleh lebih lama. */
+const FORM_TIMEOUT_MS = 90_000;
 
 type Listener = () => void;
 let onUnauthorized: Listener | null = null;
@@ -27,15 +33,20 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
     ...(init.body && !isForm ? { 'Content-Type': 'application/json' } : {}),
     ...(await sessionHeaders()),
   };
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), isForm ? FORM_TIMEOUT_MS : TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...init,
       headers,
+      signal: timeout.signal,
       credentials: Platform.OS === 'web' ? 'include' : 'omit',
     });
   } catch {
-    throw new ApiError(OFFLINE_MESSAGE, 0);
+    throw new ApiError(timeout.signal.aborted ? SLOW_MESSAGE : OFFLINE_MESSAGE, 0);
+  } finally {
+    clearTimeout(timer);
   }
   if (response.ok) return response;
 
@@ -85,6 +96,10 @@ export const uploadImage = (file: LocalFile, folder: UploadFolder) =>
 export const transcribeAudio = (file: LocalFile) =>
   postForm<{ transcript: string }>('/api/voice/transcribe', 'audio', file);
 
+export const readTranscript = (transcript: string) => api.post<AiResult>('/api/voice/categorize', { transcript, clientDate: today() });
+
+export const scanReceipt = (file: LocalFile) => postForm<AiResult>('/api/receipt/scan', 'image', file, { clientDate: today() });
+
 /** Alamat lengkap sebuah lampiran dari kunci penyimpanannya. */
 export function fileUrl(key: string): string {
   if (/^https?:\/\//.test(key)) return key;
@@ -93,10 +108,11 @@ export function fileUrl(key: string): string {
   return `${API_URL}/api/files/${path}`;
 }
 
-/** Unduh berkas ekspor ke cache aplikasi dan kembalikan lokasinya. */
-export async function downloadExport(query: string, fileName: string): Promise<string> {
+/** Unduh berkas ekspor ke cache aplikasi dan kembalikan lokasinya. Namanya mengikuti server. */
+export async function downloadExport(query: string, fallbackName: string): Promise<string> {
   const response = await send(`/api/export?${query}`);
-  const file = new File(Paths.cache, fileName);
+  const name = /filename="?([\w.-]+)/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName;
+  const file = new File(Paths.cache, name);
   file.create({ overwrite: true });
   file.write(new Uint8Array(await response.arrayBuffer()));
   return file.uri;

@@ -1,128 +1,148 @@
-import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { api, ApiError } from './api';
-import { useSession } from './auth';
-import type { ActiveCouple, Budget, Category, CoupleResponse, Dashboard, Transaction, User, Wallet } from './types';
+import { currentMonth, today } from './format';
+import { jsonFile } from './storage';
+import { usePrefs } from './store';
+import type { Budget, CoupleInfo, CoupleSpace, Dashboard, FriendsResponse, Recurring, Transaction, TransactionPage, User, Wallet } from './types';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
+      // Tanpa internet tetap dicoba, supaya pesannya muncul dan bukan menunggu tanpa akhir.
+      networkMode: 'always',
+      refetchOnReconnect: true,
       // Kesalahan dari server (4xx) tidak akan berubah kalau diulang.
       retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
     },
+    mutations: { networkMode: 'always' },
   },
 });
 
-export const useUserId = () => useSession().data?.user.id ?? '';
+/** Beranda terakhir, supaya aplikasi langsung berisi saat dibuka sementara data baru dimuat. */
+const homeFile = jsonFile<Dashboard>('beranda', 'cache');
 
-export function useProfile() {
-  return useQuery({
-    queryKey: ['profile'],
-    queryFn: () => api.get<{ user: User | null; linkedProviders?: string[] }>('/api/profile'),
-  });
+export function restoreHome(userId: string) {
+  const saved = homeFile.read();
+  if (saved?.user.id === userId && saved.month === currentMonth()) {
+    queryClient.setQueryData(['dashboard', saved.month], saved, { updatedAt: 1 });
+  }
 }
 
-export function useWallets() {
-  return useQuery({
-    queryKey: ['wallets'],
-    queryFn: () => api.get<{ wallets?: Wallet[]; partnerSharedWallets?: Wallet[] }>('/api/wallets'),
-  });
-}
-
-/** Dompet aktif milik pengguna, untuk pilihan di formulir. */
-export function useUsableWallets(): Wallet[] {
-  const { data } = useWallets();
-  return useMemo(() => (data?.wallets ?? []).filter((w) => !w.isArchived), [data]);
-}
-
-export function useCategories(): Category[] {
-  const { data } = useQuery({
-    queryKey: ['categories'],
-    queryFn: () => api.get<{ categories?: Category[] }>('/api/categories'),
-  });
-  return data?.categories ?? EMPTY;
-}
-const EMPTY: Category[] = [];
-
-export function useBudgets(month: string) {
-  return useQuery({
-    queryKey: ['budgets', month],
-    queryFn: () => api.get<{ budgets?: Budget[] }>(`/api/budgets?month=${encodeURIComponent(month)}`),
-    placeholderData: keepPreviousData,
-  });
+/** Data satu akun tidak boleh terlihat oleh akun berikutnya. */
+export function forgetEverything() {
+  queryClient.clear();
+  homeFile.remove();
 }
 
 export function useDashboard(month: string) {
   return useQuery({
     queryKey: ['dashboard', month],
-    queryFn: () => api.get<Dashboard>(`/api/dashboard?month=${encodeURIComponent(month)}`),
+    queryFn: async () => {
+      const data = await api.get<Dashboard>(`/api/dashboard?month=${month}`);
+      if (month === currentMonth()) homeFile.write(data);
+      return data;
+    },
     placeholderData: keepPreviousData,
   });
 }
+
+function toCouple({ couple }: Dashboard): CoupleInfo | null {
+  if (!couple.hasActiveSpace || !couple.spaceId) return null;
+  return {
+    id: couple.spaceId,
+    name: couple.spaceName ?? 'Ruang Pasangan',
+    partnerId: couple.partnerId ?? null,
+    partnerName: couple.partnerName ?? null,
+    partnerWallets: couple.partnerWallets ?? [],
+  };
+}
+
+const NO_WALLETS: Wallet[] = [];
+const NO_CATEGORIES: Dashboard['categories'] = [];
+
+/** Yang dipakai hampir semua layar. Semuanya datang dari satu permintaan, yaitu data Beranda bulan ini. */
+export function useApp() {
+  const { data } = useDashboard(currentMonth());
+  const { coupleMode } = usePrefs();
+  const user = data?.user ?? null;
+  const couple = data ? toCouple(data) : null;
+  return {
+    user,
+    userId: user?.id ?? '',
+    wallets: data?.wallets ?? NO_WALLETS,
+    categories: data?.categories ?? NO_CATEGORIES,
+    /** Ruang Pasangan yang aktif, terlepas dari Mode Pasangan ditampilkan atau tidak. */
+    couple,
+    coupleMode: (user && coupleMode[user.id]) ?? couple !== null,
+    /** Pelunasan dari pasangan yang menunggu dicek. */
+    couplePending: data?.couple.pendingConfirmationsCount ?? 0,
+    friendRequests: data?.pendingFriendRequestsCount ?? 0,
+  };
+}
+
+const useGet = <T,>(key: string[], path: string, enabled = true): UseQueryResult<T> =>
+  useQuery({ queryKey: key, queryFn: () => api.get<T>(path), placeholderData: keepPreviousData, enabled });
+
+export const useWallets = () => useGet<{ wallets: Wallet[]; archivedWallets?: Wallet[]; partnerSharedWallets?: Wallet[] }>(['wallets'], '/api/wallets');
+export const useBudgets = (month: string) => useGet<{ budgets: Budget[] }>(['budgets', month], `/api/budgets?month=${month}`);
+export const useFriends = (enabled = true) => useGet<FriendsResponse>(['friends'], '/api/friends', enabled);
+export const useCouple = (month: string) => useGet<{ activeSpace: CoupleSpace | null }>(['couple', month], `/api/couple?month=${month}`);
+export const useRecurring = (enabled = true) => useGet<{ items: Recurring[] }>(['recurring'], '/api/recurring', enabled);
+export const useProfile = () => useGet<{ user: User; linkedProviders?: string[] }>(['profile'], '/api/profile');
 
 /** Satu transaksi untuk layar ubah dan pelunasan. */
-export function useTransaction(id?: string) {
-  return useQuery({
-    queryKey: ['transaction', id],
-    enabled: !!id,
-    queryFn: async () => (await api.get<{ transaction: Transaction }>(`/api/transactions/${id}`)).transaction,
-  });
-}
+export const useTransaction = (id = '') => useGet<{ transaction: Transaction }>(['transaction', id], `/api/transactions/${id}`, !!id);
 
-/** Simpan transaksi yang sudah tampil di layar supaya layar berikutnya terbuka tanpa menunggu. */
-export const rememberTransaction = (tx: Transaction) => queryClient.setQueryData(['transaction', tx.id], tx);
+/** Simpan transaksi yang sudah tampil supaya layar berikutnya terbuka tanpa menunggu. */
+export const rememberTransaction = (transaction: Transaction) => queryClient.setQueryData(['transaction', transaction.id], { transaction });
 
-export function useTransactions(query: string) {
-  return useQuery({
+const PAGE_SIZE = 50;
+
+/** Daftar catatan per halaman untuk satu saringan. Jumlah totalnya hanya ada di halaman pertama. */
+export function useTransactionPages(query: string) {
+  return useInfiniteQuery({
     queryKey: ['transactions', query],
-    queryFn: () => api.get<{ transactions: Transaction[] }>(`/api/transactions?${query}`),
+    queryFn: ({ pageParam }) => api.get<TransactionPage>(`/api/transactions?limit=${PAGE_SIZE}&${query}${pageParam && `&cursor=${encodeURIComponent(pageParam)}`}`),
+    initialPageParam: '',
+    getNextPageParam: (last) => last.nextCursor,
     placeholderData: keepPreviousData,
   });
 }
 
-export function useCouple(month?: string) {
-  return useQuery({
-    queryKey: ['couple', month ?? 'current'],
-    queryFn: () => api.get<CoupleResponse>(month ? `/api/couple?month=${encodeURIComponent(month)}` : '/api/couple'),
-    placeholderData: keepPreviousData,
+/** Setiap perubahan bisa memengaruhi saldo, anggaran, dan ruang pasangan sekaligus, jadi semuanya dimuat ulang. */
+export const refreshAll = () => queryClient.invalidateQueries();
+
+/** Server mencatat jadwal yang jatuh tempo saat data Beranda dibaca, jadi data itu dimuat lebih dulu. */
+export async function refreshSchedules(nextRunDate: string) {
+  if (nextRunDate <= today()) await queryClient.refetchQueries({ queryKey: ['dashboard', currentMonth()] });
+  void refreshAll();
+}
+
+export function useSave<TInput = void, TResult = unknown>(mutationFn: (input: TInput) => Promise<TResult>, onSuccess?: (result: TResult, input: TInput) => void) {
+  return useMutation({
+    mutationFn,
+    onSuccess: (result, input) => {
+      void refreshAll();
+      onSuccess?.(result, input);
+    },
   });
 }
 
-/** Konfirmasi pelunasan yang menunggu jawaban pengguna ini. */
-export const pendingFor = (items: Transaction[], userId: string) =>
-  items.filter((tx) => tx.type === 'RECEIVABLE' && tx.userId === userId);
-
-export function useActiveCouple(): ActiveCouple | null {
-  const userId = useUserId();
-  const { data } = useCouple();
-  return useMemo(() => {
-    const space = data?.activeSpace;
-    if (!space || !userId) return null;
-    const partner = space.members.find((m) => m.userId !== userId);
-    const shared = space.wallets.filter((w) => w.userId !== userId && !w.isArchived);
-    return {
-      id: space.id,
-      name: space.name,
-      partnerId: partner?.userId ?? null,
-      partnerName: partner?.user.name ?? null,
-      partnerWallets: space.partnerWallets?.length ? space.partnerWallets : shared,
-      pendingCount: pendingFor(space.pendingConfirmations, userId).length,
-    };
-  }, [data, userId]);
+/** Tarik ke bawah untuk memuat ulang. */
+export function useRefresh() {
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshAll();
+    setRefreshing(false);
+  };
+  return { refreshing, onRefresh: () => void onRefresh() };
 }
 
-/**
- * Setiap perubahan bisa memengaruhi saldo, anggaran, dan ruang pasangan sekaligus,
- * jadi semua data dimuat ulang setelah berhasil.
- */
-export function useSave<TInput, TResult = unknown>(mutationFn: (input: TInput) => Promise<TResult>) {
-  const client = useQueryClient();
-  return useMutation({ mutationFn, onSuccess: () => client.invalidateQueries() });
-}
-
-export const errorText = (error: unknown): string | null => {
+export function errorText(error: unknown): string | null {
   if (!error) return null;
   return error instanceof Error ? error.message : 'Terjadi kendala. Coba lagi sebentar.';
-};
+}

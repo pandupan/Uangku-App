@@ -1,94 +1,86 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
-import { Notice, SkeletonList } from '@/components/feedback';
-import { Field, Select } from '@/components/fields';
+import { Loading, Notice } from '@/components/feedback';
+import { WalletField } from '@/components/fields';
 import { RemoteImage } from '@/components/icons';
 import { PhotoField } from '@/components/photo-field';
 import { FormScreen, goBack } from '@/components/screen';
 import { T } from '@/components/text';
-import { walletOptions } from '@/features/options';
-import { partyOf } from '@/features/transaction-row';
 import { api } from '@/lib/api';
 import { rupiah } from '@/lib/format';
-import { errorText, useSave, useTransaction, useUsableWallets, useUserId } from '@/lib/queries';
+import { open } from '@/lib/nav';
+import { errorText, useApp, useSave, useTransaction } from '@/lib/queries';
+import { counterpartyName } from '@/lib/settlement';
+import { showToast } from '@/lib/store';
 import type { SettleMode, Transaction } from '@/lib/types';
 import { colors } from '@/theme';
 
-type Copy = { title: string; wallet: string; action: string; note: string };
+const SUBMIT: Record<SettleMode, { label: string; testID: string }> = {
+  SETTLE_EXTERNAL: { label: 'Tandai lunas', testID: 'settle-external-submit-btn' },
+  MARK_PAID: { label: 'Tandai sudah dibayar', testID: 'settle-mark-paid-submit-btn' },
+  CONFIRM: { label: 'Uang sudah masuk', testID: 'settle-confirm-btn' },
+};
 
-function copyFor(mode: SettleMode, tx: Transaction): Copy {
-  const amount = rupiah(tx.amount);
-  if (mode === 'CONFIRM') {
-    return { title: 'Konfirmasi Pelunasan', wallet: 'Dompet penerima dana', action: 'Konfirmasi Terima', note: `Setelah dikonfirmasi, saldo dompet pembayar berkurang dan dompet pilihanmu bertambah ${amount}.` };
-  }
-  if (mode === 'MARK_PAID') {
-    return { title: 'Tandai Sudah Bayar', wallet: 'Dompet yang dipakai membayar', action: 'Kirim Konfirmasi Bayar', note: 'Saldo kalian belum berubah sampai pasanganmu menekan Konfirmasi Terima.' };
-  }
-  return tx.type === 'RECEIVABLE'
-    ? { title: 'Tandai Piutang Lunas', wallet: 'Dompet penerima pelunasan', action: 'Tandai Lunas', note: `Saldo dompet pilihanmu bertambah ${amount}.` }
-    : { title: 'Tandai Hutang Lunas', wallet: 'Dompet untuk membayar', action: 'Tandai Lunas', note: `Saldo dompet pilihanmu berkurang ${amount}.` };
+export default function SettleScreen() {
+  const { id, mode } = useLocalSearchParams<{ id: string; mode: SettleMode }>();
+  const { data, error } = useTransaction(id);
+  const { user } = useApp();
+  if (data && user && SUBMIT[mode]) return <Settle tx={data.transaction} mode={mode} />;
+  return <FormScreen title="Pelunasan">{error ? <Notice text={errorText(error)} /> : <Loading />}</FormScreen>;
 }
 
-export default function Settle() {
-  const { id, mode = 'SETTLE_EXTERNAL' } = useLocalSearchParams<{ id: string; mode?: SettleMode }>();
-  const { data: tx, error } = useTransaction(id);
-  if (!tx) return <FormScreen title="Pelunasan">{error ? <Notice tone="error" text={errorText(error)} /> : <SkeletonList />}</FormScreen>;
-  return <SettleForm tx={tx} mode={mode} />;
+function hint(mode: SettleMode, receiving: boolean, name: string) {
+  if (mode === 'MARK_PAID') return `Saldo belum berubah sampai ${name} memastikan uangnya masuk.`;
+  if (mode === 'CONFIRM') return `Saldo dompet ini bertambah dan saldo ${name} berkurang.`;
+  return `Saldo dompet ini akan ${receiving ? 'bertambah' : 'berkurang'}.`;
 }
 
-function SettleForm({ tx, mode }: { tx: Transaction; mode: SettleMode }) {
-  const userId = useUserId();
-  const wallets = useUsableWallets().filter((w) => w.userId === userId || w.type === 'SHARED');
-  const [chosen, setChosen] = useState('');
-  const walletId = chosen || (wallets[0]?.id ?? '');
+function Settle({ tx, mode }: { tx: Transaction; mode: SettleMode }) {
+  const { wallets } = useApp();
+  const [pickedId, setPickedId] = useState('');
   const [proofKey, setProofKey] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const copy = copyFor(mode, tx);
-  const save = useSave((action: SettleMode | 'REJECT') =>
-    api.post(`/api/transactions/${tx.id}/settle`, {
-      action,
-      walletId: action === 'REJECT' ? undefined : walletId,
-      proofKey: action === 'MARK_PAID' ? proofKey : undefined,
-    }),
+  const walletId = pickedId || (wallets[0]?.id ?? '');
+  const name = counterpartyName(tx) ?? 'Dia';
+  const receiving = tx.type === 'RECEIVABLE';
+  const settle = useSave(
+    async (action: SettleMode | 'REJECT') => {
+      if (action === 'REJECT') return api.post(`/api/transactions/${tx.id}/settle`, { action });
+      if (!walletId) throw new Error('Pilih dompetnya dulu.');
+      return api.post(`/api/transactions/${tx.id}/settle`, { action, walletId, proofKey: action === 'MARK_PAID' ? proofKey : undefined });
+    },
+    (_, action) => {
+      goBack();
+      showToast({ message: action === 'MARK_PAID' ? `Menunggu ${name} mengecek.` : action === 'REJECT' ? `${name} diberi tahu uangnya belum masuk.` : 'Sudah lunas.' });
+    },
   );
-  const run = (action: SettleMode | 'REJECT') => save.mutate(action, { onSuccess: goBack });
-  const busyWith = save.isPending ? save.variables : null;
-
+  const { label, testID } = SUBMIT[mode];
+  const isPending = (action: SettleMode | 'REJECT') => settle.isPending && settle.variables === action;
   return (
     <FormScreen
-      title={copy.title}
+      testID="settle-screen"
+      title={receiving ? `${name} sudah bayar ${rupiah(tx.amount)}` : `Kamu sudah bayar ${name} ${rupiah(tx.amount)}`}
+      locked={settle.isPending}
       footer={
         <>
-          <Notice tone="error" text={errorText(save.error)} />
-          <Button testID="settle-submit" label={copy.action} color={colors.mint} loading={busyWith === mode} disabled={!!busyWith || uploading || !walletId} onPress={() => run(mode)} />
-          {mode === 'CONFIRM' ? <Button testID="settle-reject" label="Tolak, uang belum diterima" color={colors.cream} loading={busyWith === 'REJECT'} disabled={!!busyWith} onPress={() => run('REJECT')} /> : null}
+          <Notice text={errorText(settle.error)} testID="settle-error" />
+          <Button tone="mint" testID={testID} label={label} loading={isPending(mode)} disabled={settle.isPending || uploading} onPress={() => settle.mutate(mode)} />
+          {mode === 'CONFIRM' ? <Button tone="danger" testID="settle-reject-btn" label="Uang belum masuk" loading={isPending('REJECT')} disabled={settle.isPending} onPress={() => settle.mutate('REJECT')} /> : null}
         </>
       }
     >
-      <Card color={colors.yellow} pattern="kawung">
-        <T size={13} weight="bold" color={colors.ink}>{tx.type === 'RECEIVABLE' ? 'Dari' : 'Kepada'} {partyOf(tx) ?? 'pihak terkait'}</T>
-        <T weight="display" size={32} money color={colors.ink} adjustsFontSizeToFit numberOfLines={1}>{rupiah(tx.amount)}</T>
-        <T size={13} color="#2F2B20">{tx.description}</T>
-      </Card>
-      <Notice text={copy.note} />
+      <T color={colors.soft}>Untuk {tx.description}</T>
       {mode === 'CONFIRM' && tx.settlementProofKey ? (
-        <View style={{ gap: 8 }}>
-          <T weight="bold" size={13}>Foto bukti dari pasangan</T>
-          <RemoteImage fileKey={tx.settlementProofKey} label="Bukti pelunasan" contain style={styles.proof} />
-        </View>
+        <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Bukti bayar dari ${name}`} onPress={() => open({ pathname: '/attachment', params: { key: tx.settlementProofKey, title: 'Bukti bayar' } })}>
+          <RemoteImage fileKey={tx.settlementProofKey} contain style={{ height: 200, borderRadius: 16 }} />
+        </Pressable>
       ) : null}
-      <Field label={copy.wallet}>
-        <Select testID="settle-wallet" title="Pilih Dompet" placeholder="Pilih dompet" value={walletId} options={walletOptions(wallets)} onChange={setChosen} />
-      </Field>
-      {mode === 'MARK_PAID' ? <PhotoField label="Foto bukti transfer (opsional)" folder="settlement" value={proofKey} onChange={setProofKey} onBusy={setUploading} /> : null}
+      <WalletField testID="settle-wallet-select" label={receiving ? 'Masuk ke dompet' : 'Bayar dari dompet'} value={walletId} wallets={wallets} spending={receiving ? 0 : tx.amount} onChange={setPickedId} />
+      <T color={colors.soft}>{hint(mode, receiving, name)}</T>
+      {mode === 'MARK_PAID' ? <PhotoField testID="settle-proof" label="Lampirkan bukti bayar" folder="settlement" value={proofKey} onChange={setProofKey} onBusy={setUploading} /> : null}
     </FormScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  proof: { width: '100%', height: 260, borderRadius: 18, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card },
-});

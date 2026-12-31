@@ -4,7 +4,8 @@ export const MONTHS = [
 ];
 export const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 export const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-const WEEKDAYS_FROM_SUNDAY = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+/** Mulai dari Minggu, sama seperti `Date.getUTCDay()`. */
+export const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 const THOUSANDS = /\B(?=(?:\d{3})+(?!\d))/g;
 const YMD = /^(\d{4})-(\d{2})-(\d{2})/;
@@ -12,11 +13,11 @@ const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** 25000 menjadi "Rp 25.000". */
+/** 25000 menjadi "Rp 25.000". Spasinya tetap, supaya "Rp" tidak terpisah baris dari angkanya. */
 export function rupiah(amount: number): string {
   const value = Math.trunc(amount);
   const digits = Math.abs(value).toString().replace(THOUSANDS, '.');
-  return value < 0 ? `-Rp ${digits}` : `Rp ${digits}`;
+  return value < 0 ? `-Rp\u00A0${digits}` : `Rp\u00A0${digits}`;
 }
 
 /** Bentuk ringkas untuk grafik: "Rp 1,5 jt". */
@@ -31,18 +32,10 @@ export function rupiahShort(amount: number): string {
   return `${sign}Rp ${abs}`;
 }
 
-/** Ambil angka dari input nominal; titik dan "Rp" diabaikan. */
+/** Ambil angka dari teks nominal; titik dan "Rp" diabaikan. */
 export function parseAmount(input: string): number {
-  const digits = input.replace(/\D/g, '');
-  if (!digits) return 0;
-  const value = Number.parseInt(digits, 10);
+  const value = Number(input.replace(/\D/g, ''));
   return Number.isSafeInteger(value) ? value : 0;
-}
-
-/** Tampilan nominal di dalam kolom input: "1500000" menjadi "1.500.000". */
-export function groupDigits(input: string): string {
-  const value = parseAmount(input);
-  return value > 0 ? value.toString().replace(THOUSANDS, '.') : '';
 }
 
 /** Tanggal hari ini di zona waktu WIB, sama dengan aplikasi web. */
@@ -69,11 +62,17 @@ export function formatDate(value: string): string {
   return p ? `${p.day} ${MONTHS_SHORT[p.month - 1]} ${p.year}` : value;
 }
 
-export function formatDateWithDay(value: string): string {
-  const p = parts(toYmd(value));
+/** Judul per hari: "Hari ini", "Kemarin", atau "Jumat, 25 Des". Tahun hanya ditulis bila bukan tahun ini. */
+export function dayLabel(value: string): string {
+  const ymd = toYmd(value);
+  const p = parts(ymd);
   if (!p) return value;
-  const day = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
-  return `${WEEKDAYS_FROM_SUNDAY[day]}, ${formatDate(value)}`;
+  const now = today();
+  if (ymd === now) return 'Hari ini';
+  if (ymd === shiftDay(now, -1)) return 'Kemarin';
+  const day = DAYS[new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()];
+  const date = formatDate(ymd);
+  return `${day}, ${ymd.slice(0, 4) === now.slice(0, 4) ? date.slice(0, -5) : date}`;
 }
 
 export function monthLabel(month: string): string {
