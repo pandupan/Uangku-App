@@ -29,7 +29,9 @@ export function CoupleView({ data, couple }: { data: Dashboard; couple: CoupleIn
           </View>
           <CoupleArt width={80} />
         </View>
-        <NetDebt text={balanceHidden ? netDebtText.replace(/Rp\s[\d.]+/, HIDDEN) : netDebtText} />
+        <View style={styles.net}>
+          <T weight="bold" color={colors.ink} money testID="couple-net-debt">{balanceHidden ? netDebtText.replace(/Rp\s[\d.]+/, HIDDEN) : netDebtText}</T>
+        </View>
       </StickerCard>
       {couple.partnerId ? <SplitButtons /> : null}
       <Panel title="Belum lunas" testID="couple-unsettled">
@@ -47,10 +49,6 @@ export function CoupleView({ data, couple }: { data: Dashboard; couple: CoupleIn
     </>
   );
 }
-
-export const NetDebt = ({ text }: { text: string }) => (
-  <View style={styles.net}><T weight="bold" color={colors.ink} money testID="couple-net-debt">{text}</T></View>
-);
 
 export function SplitButtons() {
   return (

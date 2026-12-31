@@ -90,9 +90,9 @@ export function IconButton({ icon: Icon, label, onPress, color = colors.cream, b
 }
 
 /** Tautan teks kuning di dalam halaman. */
-export function TextLink({ label, onPress, color = colors.yellow, testID }: { label: string; onPress: () => void; color?: string; testID?: string }) {
+export function TextLink({ label, onPress, color = colors.yellow, center, testID }: { label: string; onPress: () => void; color?: string; center?: boolean; testID?: string }) {
   return (
-    <Pressable testID={testID} accessibilityRole="link" hitSlop={8} onPress={onPress} style={({ pressed }) => [styles.link, pressed && { opacity: 0.6 }]}>
+    <Pressable testID={testID} accessibilityRole="link" hitSlop={8} onPress={onPress} style={({ pressed }) => [styles.link, center && { alignSelf: 'center' }, pressed && { opacity: 0.6 }]}>
       <T weight="bold" color={color}>{label}</T>
     </Pressable>
   );

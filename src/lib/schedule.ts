@@ -2,7 +2,7 @@ import { DAYS, shiftDay, today } from './format';
 import type { Frequency } from './types';
 
 /** `day` adalah tanggal 1 sampai 31 untuk bulanan, atau 0 (Minggu) sampai 6 untuk mingguan. */
-export type Schedule = { frequency: Frequency; day: number };
+type Schedule = { frequency: Frequency; day: number };
 
 /** "Tiap hari", "Tiap Senin", atau "Tiap tanggal 25". */
 export function describeSchedule({ day, frequency }: Schedule): string {

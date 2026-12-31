@@ -28,6 +28,11 @@ export function PageHeader({ title, back, actions }: { title: string; back?: boo
   );
 }
 
+/** Menjaga jam dan ikon ponsel tetap terbaca saat isi halaman digulir ke bawahnya. */
+export function StatusBarShade() {
+  return <View pointerEvents="none" style={[styles.shade, { height: useSafeAreaInsets().top }]} />;
+}
+
 type ScreenProps = { title: string; children: ReactNode; /** Layar tingkat dua, dengan tombol kembali. */ back?: boolean; actions?: ReactNode; testID?: string };
 
 /** Kerangka halaman: judul, tarik untuk memuat ulang, isi yang bisa digulir. */
@@ -45,12 +50,13 @@ export function Screen({ title, children, back, actions, testID }: ScreenProps) 
         <PageHeader title={title} back={back} actions={actions} />
         {children}
       </ScrollView>
+      <StatusBarShade />
     </View>
   );
 }
 
 /** Jalankan `handler` saat tombol kembali Android ditekan di layar ini. Hasil `true` menahan kepulangan. */
-export function useBackButton(handler: () => boolean) {
+function useBackButton(handler: () => boolean) {
   useFocusEffect(
     useCallback(() => {
       const subscription = BackHandler.addEventListener('hardwareBackPress', handler);
@@ -110,6 +116,7 @@ export function FormScreen({ title, children, footer, onClose = goBack, dirty = 
 }
 
 const styles = StyleSheet.create({
+  shade: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.canvas },
   root: { flex: 1, backgroundColor: colors.canvas },
   pageHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   formHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: GUTTER, paddingVertical: 10 },

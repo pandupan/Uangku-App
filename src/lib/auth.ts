@@ -10,7 +10,7 @@ import { API_URL, APP_SCHEME } from './config';
  * Backend UangKU memakai Better Auth dan menolak permintaan bercookie tanpa header Origin.
  * Browser mengisinya sendiri, aplikasi native tidak, jadi kita kirim alamat backend itu sendiri.
  */
-export const originHeader: Record<string, string> = Platform.OS === 'web' ? {} : { Origin: API_URL };
+const originHeader: Record<string, string> = Platform.OS === 'web' ? {} : { Origin: API_URL };
 
 export const authClient = createAuthClient({
   baseURL: API_URL,

@@ -66,7 +66,7 @@ export function PasswordInput(props: InputProps) {
 }
 
 /** Batas server Rp 1 triliun, jadi angka ke-13 tidak diterima. */
-export const MAX_AMOUNT = 999_999_999_999;
+const MAX_AMOUNT = 999_999_999_999;
 
 type AmountProps = { value: number; onChange: (value: number) => void; testID?: string; onSubmit?: () => void };
 
@@ -112,7 +112,7 @@ export function AmountPad({ value, onChange }: AmountProps) {
   );
 }
 
-export type Option = { value: string; label: string; text?: string; icon?: ReactNode };
+type Option = { value: string; label: string; text?: string; icon?: ReactNode };
 
 type SelectProps = { title: string; value: string; options: Option[]; onChange: (value: string) => void; placeholder?: string; testID?: string };
 

@@ -5,7 +5,7 @@ import { api, ApiError } from './api';
 import { currentMonth, today } from './format';
 import { jsonFile } from './storage';
 import { usePrefs } from './store';
-import type { Budget, CoupleInfo, CoupleSpace, Dashboard, FriendsResponse, Recurring, Transaction, TransactionPage, User, Wallet } from './types';
+import type { CoupleInfo, CoupleSpace, Dashboard, FriendsResponse, Recurring, Transaction, TransactionPage, User, Wallet } from './types';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -87,7 +87,6 @@ const useGet = <T,>(key: string[], path: string, enabled = true): UseQueryResult
   useQuery({ queryKey: key, queryFn: () => api.get<T>(path), placeholderData: keepPreviousData, enabled });
 
 export const useWallets = () => useGet<{ wallets: Wallet[]; archivedWallets?: Wallet[]; partnerSharedWallets?: Wallet[] }>(['wallets'], '/api/wallets');
-export const useBudgets = (month: string) => useGet<{ budgets: Budget[] }>(['budgets', month], `/api/budgets?month=${month}`);
 export const useFriends = (enabled = true) => useGet<FriendsResponse>(['friends'], '/api/friends', enabled);
 export const useCouple = (month: string) => useGet<{ activeSpace: CoupleSpace | null }>(['couple', month], `/api/couple?month=${month}`);
 export const useRecurring = (enabled = true) => useGet<{ items: Recurring[] }>(['recurring'], '/api/recurring', enabled);

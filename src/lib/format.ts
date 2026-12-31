@@ -2,7 +2,7 @@ export const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
-export const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 export const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 /** Mulai dari Minggu, sama seperti `Date.getUTCDay()`. */
 export const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -93,7 +93,7 @@ export function shiftDay(ymd: string, delta: number): string {
   return new Date(Date.UTC(p.year, p.month - 1, p.day + delta)).toISOString().slice(0, 10);
 }
 
-export type CalendarDay = { ymd: string; day: number; inMonth: boolean };
+type CalendarDay = { ymd: string; day: number; inMonth: boolean };
 
 /** Baris kalender satu bulan, dimulai hari Senin. */
 export function calendarWeeks(month: string): CalendarDay[][] {

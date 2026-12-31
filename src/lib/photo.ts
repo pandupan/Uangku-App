@@ -12,7 +12,7 @@ export type PhotoSource = 'camera' | 'gallery';
 export async function pickPhoto(source: PhotoSource): Promise<LocalFile | null> {
   const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'] };
   if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-    throw new Error('Izin kamera belum aktif. Nyalakan izinnya, atau pilih foto dari galeri.');
+    throw new Error('Izin kamera belum aktif. Nyalakan di pengaturan HP, atau pilih foto dari galeri.');
   }
   const picked = await (source === 'camera' ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options));
   const photo = picked.assets?.[0];

@@ -12,8 +12,10 @@ import { findLogo, photoKey } from '@/lib/wallet-logos';
 import { colors } from '@/theme';
 import { T } from './text';
 
+type RemoteImageProps = { fileKey: string; style?: StyleProp<ImageStyle>; label?: string; contain?: boolean; onError?: () => void };
+
 /** Gambar dari penyimpanan UangKU, diminta atas nama pengguna yang sedang masuk. */
-export function RemoteImage({ fileKey, style, label, contain }: { fileKey: string; style?: StyleProp<ImageStyle>; label?: string; contain?: boolean }) {
+export function RemoteImage({ fileKey, style, label, contain, onError }: RemoteImageProps) {
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
   useEffect(() => {
     let alive = true;
@@ -31,6 +33,7 @@ export function RemoteImage({ fileKey, style, label, contain }: { fileKey: strin
       contentFit={contain ? 'contain' : 'cover'}
       transition={150}
       accessibilityLabel={label}
+      onError={onError}
     />
   );
 }

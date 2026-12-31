@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import { Copy, ImageUp, QrCode, ScanQrCode, Share2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { Keyboard, Share, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { encode } from 'uqr';
 
@@ -76,6 +76,11 @@ export function InviteCodeForm({ kind, label, submitLabel, initialCode, busy, er
     setText(code);
     onSubmit(code);
   };
+  const toggleScanner = () => {
+    Keyboard.dismiss();
+    setProblem(null);
+    setScanning(!scanning);
+  };
   return (
     <View style={{ gap: 14 }}>
       <Field label={label}>
@@ -103,7 +108,7 @@ export function InviteCodeForm({ kind, label, submitLabel, initialCode, busy, er
         />
       ) : null}
       <ButtonRow>
-        <Button fill testID="invite-scan-btn" label={scanning ? 'Tutup kamera' : 'Pindai QR'} icon={ScanQrCode} onPress={() => setScanning(!scanning)} />
+        <Button fill testID="invite-scan-btn" label={scanning ? 'Tutup kamera' : 'Pindai QR'} icon={ScanQrCode} onPress={toggleScanner} />
         <Button fill tone={primary ? 'primary' : 'quiet'} testID="invite-submit-btn" label={submitLabel} loading={busy} onPress={() => submit(text, CODE_HINT)} />
       </ButtonRow>
     </View>
@@ -121,9 +126,14 @@ function Scanner({ onRead, onProblem }: { onRead: (text: string) => void; onProb
     const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
     const uri = picked.assets?.[0]?.uri;
     if (!uri) return;
-    const [found] = await scanFromURLAsync(uri, ['qr']).catch(() => []);
-    if (found) onRead(found.data);
-    else onProblem('QR tidak terbaca. Pakai gambar yang terang dan utuh.');
+    try {
+      const [found] = await scanFromURLAsync(uri, ['qr']);
+      if (found) onRead(found.data);
+      else onProblem('QR tidak terbaca. Pakai gambar yang terang dan utuh.');
+    } catch {
+      // Pemindainya butuh Layanan Google Play, yang tidak ada di sebagian HP.
+      onProblem('HP ini belum bisa membaca QR. Ketik saja kodenya di atas.');
+    }
   };
   return (
     <View style={{ gap: 12 }} testID="qr-scanner">

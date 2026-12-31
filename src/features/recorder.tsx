@@ -43,7 +43,7 @@ export function Recorder({ status, onRecorded, onStart, onProblem, onRecordingCh
         recorder.record();
         stopping.current = false;
       } else {
-        onProblem('Izin mikrofon belum aktif. Nyalakan izinnya, atau ketik saja catatannya.');
+        onProblem('Izin mikrofon belum aktif. Nyalakan di pengaturan HP, atau ketik saja catatannya.');
       }
     } catch {
       onProblem('Mikrofon belum bisa dipakai. Coba lagi, atau ketik saja catatannya.');

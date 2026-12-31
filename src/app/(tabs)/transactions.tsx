@@ -8,7 +8,7 @@ import { EmptyState, Loading, Notice } from '@/components/feedback';
 import { Input, MonthPicker } from '@/components/fields';
 import { CountBadge, Panel } from '@/components/panel';
 import { Pattern } from '@/components/pattern';
-import { PageHeader, TAB_SPACE } from '@/components/screen';
+import { PageHeader, StatusBarShade, TAB_SPACE } from '@/components/screen';
 import { T } from '@/components/text';
 import { categoryLabel, FilterSheet } from '@/features/filter-sheet';
 import { TransactionRow } from '@/features/transaction-row';
@@ -129,6 +129,7 @@ export default function TransactionsScreen() {
           : undefined
         }
       />
+      <StatusBarShade />
       {sheetOpen ? <FilterSheet filters={filters} onClose={() => setSheetOpen(false)} onApply={setFilters} /> : undefined}
     </View>
   );

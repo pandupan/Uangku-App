@@ -17,7 +17,7 @@ export default function LoginScreen() {
       <AuthForm id="login" fields={FIELDS} submitLabel="Masuk" onSubmit={(values) => runAuth(() => authClient.signIn.email(values))}>
         <TextLink testID="login-forgot-link" label="Lupa kata sandi?" onPress={() => open('/forgot-password')} />
       </AuthForm>
-      <TextLink testID="login-register-link" label="Belum punya akun? Daftar gratis" onPress={() => router.replace('/register')} />
+      <TextLink center testID="login-register-link" label="Belum punya akun? Daftar gratis" onPress={() => router.replace('/register')} />
     </AuthScreen>
   );
 }

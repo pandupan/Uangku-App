@@ -1,6 +1,6 @@
 import type { SettleMode, Transaction } from './types';
 
-export type SettleAction = { mode: SettleMode; label: string; /** Penerima boleh menolak bila uangnya belum masuk. */ canReject?: boolean };
+type SettleAction = { mode: SettleMode; label: string; /** Penerima boleh menolak bila uangnya belum masuk. */ canReject?: boolean };
 
 export const counterpartyName = (tx: Transaction) => tx.counterpartyUser?.name ?? tx.counterpartyName;
 

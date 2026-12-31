@@ -16,7 +16,7 @@ export default function RegisterScreen() {
     <AuthScreen title="Kenalan dulu, yuk">
       <GoogleButton id="register" label="Daftar dengan Google" />
       <AuthForm id="register" fields={FIELDS} submitLabel="Buat akun" onSubmit={(values) => runAuth(() => authClient.signUp.email({ ...values, callbackURL: `${API_URL}/dashboard` }))} />
-      <TextLink testID="register-login-link" label="Sudah punya akun? Masuk" onPress={() => router.replace('/login')} />
+      <TextLink center testID="register-login-link" label="Sudah punya akun? Masuk" onPress={() => router.replace('/login')} />
     </AuthScreen>
   );
 }
