@@ -1,14 +1,16 @@
 # UangKU untuk Android
 
-Aplikasi Android native untuk [UangKU](https://uangku-web.uangku-pandupan.workers.dev). Akun dan datanya sama dengan versi web karena keduanya memakai backend yang sama.
+Aplikasi Android native untuk [UangKU](https://uangku-web.pandu-indietech.workers.dev). Akun dan datanya sama dengan versi web karena keduanya memakai backend yang sama.
 
 ## Isi aplikasi
 
-- Beranda: saldo, arus kas, tren harian, pengeluaran per kategori, anggaran
-- Catat pakai suara atau manual, dengan foto struk
-- Transaksi: pengeluaran, pemasukan, transfer, hutang, piutang, pencarian, ekspor CSV/JSON
-- Ruang Pasangan: patungan, bayar masing-masing, pelunasan yang dikonfirmasi dua pihak
-- Dompet, anggaran bulanan, kategori, profil, dan rekap email
+- **Beranda**: uangmu sekarang, uang masuk dan keluar, hutang yang belum lunas, anggaran, dan catatan terakhir
+- **Catat** dengan papan angka, suara, atau foto struk. Suara juga bisa membuat dompet, kategori, dan pelunasan
+- **Transaksi**: cari, saring, ubah, hapus (bisa dibatalkan), unduh PDF, CSV, atau JSON
+- **Dompet**: logo bank dan e-wallet, transfer, arsip, anggaran, kategori, dan transaksi rutin
+- **Teman**: berteman lewat kode atau QR, hutang piutang yang tercatat di dua akun
+- **Berdua**: patungan, Dompet Bersama, dan pelunasan yang dikonfirmasi dua pihak. Bisa disembunyikan dari Profil
+- **Akun**: masuk dengan email atau Google, rekap lewat email
 
 ## Teknologi
 
@@ -66,17 +68,19 @@ APK ada di `android/app/build/outputs/apk/release/`. Secara bawaan ia memakai ku
 | Folder | Isi |
 | --- | --- |
 | `src/app` | Layar, satu berkas per rute |
-| `src/features` | Bagian layar yang terkait fitur |
+| `src/features` | Bagian layar yang terkait satu fitur |
 | `src/components` | Komponen dasar bertema UangKU |
 | `src/lib` | API, sesi, format, dan aturan transaksi beserta tesnya |
 | `plugins` | Penandatanganan rilis untuk Gradle |
 | `scripts` | Nomor versi dan tanda tangan untuk rilis otomatis |
 
-## Login Google
+Yang perlu diketahui sebelum mengubah kode:
 
-Belum tersedia di aplikasi karena backend perlu mengizinkannya dulu:
+- Hampir semua layar memakai satu permintaan, `GET /api/dashboard`. Hasil terakhirnya disimpan di HP supaya Beranda langsung berisi saat dibuka.
+- Setiap penyimpanan lewat `useSave`, yang memuat ulang semua data. Satu catatan bisa mengubah saldo, anggaran, dan Berdua sekaligus.
+- Aturan hitungan ada di `src/lib` tanpa komponen, jadi bisa dites dengan `npm test`.
+- Warna, huruf, dan ukuran hanya diambil dari `src/theme.ts`.
 
-1. Tambahkan plugin `expo()` dari `@better-auth/expo` pada konfigurasi Better Auth.
-2. Tambahkan `uangku://` ke `trustedOrigins`.
+## Backend yang dibutuhkan
 
-Sementara itu, pengguna yang mendaftar lewat Google bisa membuat kata sandi dari menu **Lupa kata sandi**.
+Versi 1.1 ke atas butuh UangKu-Web dengan API yang menyertakan `undoToken`, `nextCursor`, dan `archivedWallets`. Login Google juga butuh plugin `expo()` dan `uangku://` di `trustedOrigins`, keduanya sudah ada di versi web yang sama. **Tayangkan webnya dulu**, baru gabungkan perubahan aplikasi ke `main`.

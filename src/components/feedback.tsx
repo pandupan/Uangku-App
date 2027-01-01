@@ -1,60 +1,50 @@
-import { CircleAlert, CircleCheck, NotebookPen, type LucideIcon } from 'lucide-react-native';
+import { CircleAlert, Info } from 'lucide-react-native';
 import { useEffect, type ReactNode } from 'react';
-import { StyleSheet, View, type DimensionValue } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
-import { colors, sticker } from '@/theme';
+import { colors } from '@/theme';
+import { Button } from './button';
 import { T } from './text';
 
-type Tone = 'error' | 'success' | 'info';
-const TONES: Record<Tone, { bg: string; ink: string; icon?: LucideIcon }> = {
-  error: { bg: colors.orange, ink: colors.ink, icon: CircleAlert },
-  success: { bg: colors.mint, ink: colors.ink, icon: CircleCheck },
-  info: { bg: '#2B2639', ink: colors.cream },
-};
-
-/** Pesan singkat di dalam halaman. Tidak tampil bila `text` kosong. */
-export function Notice({ text, tone = 'info' }: { text?: string | null; tone?: Tone }) {
+/** Pesan di dalam halaman atau lembar. Tidak tampil bila `text` kosong. */
+export function Notice({ text, tone = 'danger', onRetry, testID }: { text?: string | null; tone?: 'danger' | 'info'; onRetry?: () => void; testID?: string }) {
   if (!text) return null;
-  const { bg, ink, icon: Icon } = TONES[tone];
+  const danger = tone === 'danger';
+  const ink = danger ? colors.ink : colors.cream;
+  const Icon = danger ? CircleAlert : Info;
   return (
-    <View accessibilityRole={tone === 'error' ? 'alert' : undefined} accessibilityLiveRegion="polite" style={[sticker.sm, styles.notice, { backgroundColor: bg }]}>
-      {Icon ? <Icon size={18} color={ink} strokeWidth={2.4} /> : null}
-      <T weight={tone === 'info' ? 'medium' : 'bold'} size={13} color={ink} style={{ flex: 1 }}>{text}</T>
+    <View testID={testID} accessibilityRole={danger ? 'alert' : undefined} accessibilityLiveRegion="polite" style={[styles.notice, { backgroundColor: danger ? colors.orange : colors.plum }]}>
+      <Icon size={19} color={ink} strokeWidth={2.3} />
+      <T weight="semibold" color={ink} style={{ flex: 1 }}>{text}</T>
+      {onRetry ? <Button testID="retry-btn" label="Coba lagi" onPress={onRetry} /> : null}
     </View>
   );
 }
 
-export function EmptyState({ title, text, action, icon: Icon = NotebookPen }: { title: string; text: string; action?: ReactNode; icon?: LucideIcon }) {
+/** Keadaan kosong: satu kalimat ajakan dan paling banyak beberapa tombol. */
+export function EmptyState({ title, text, children, testID }: { title: string; text?: string; children?: ReactNode; testID?: string }) {
   return (
-    <View style={styles.empty}>
-      <View style={styles.emptyIcon}><Icon size={22} color={colors.yellow} /></View>
-      <T weight="bold" size={15} center>{title}</T>
-      <T size={13} color={colors.muted} center>{text}</T>
-      {action ? <View style={{ marginTop: 8 }}>{action}</View> : null}
+    <View testID={testID} style={styles.empty}>
+      <T weight="display" size={20} center>{title}</T>
+      {text ? <T color={colors.soft} center>{text}</T> : null}
+      {children ? <View style={styles.emptyActions}>{children}</View> : null}
     </View>
   );
 }
 
-export function Skeleton({ height, width = '100%', radius = 24 }: { height: number; width?: DimensionValue; radius?: number }) {
-  const opacity = useSharedValue(0.45);
+/** Kotak abu-abu selama data pertama kali dimuat. */
+export function Loading({ height = 240 }: { height?: number }) {
+  const opacity = useSharedValue(0.6);
   useEffect(() => {
-    opacity.set(withRepeat(withTiming(0.9, { duration: 800 }), -1, true));
+    opacity.set(withRepeat(withTiming(1, { duration: 700 }), -1, true));
   }, [opacity]);
   const animated = useAnimatedStyle(() => ({ opacity: opacity.get() }));
-  return <Animated.View style={[{ height, width, borderRadius: radius, backgroundColor: colors.cardRaised }, animated]} />;
-}
-
-export function SkeletonList({ count = 4, height = 84 }: { count?: number; height?: number }) {
-  return (
-    <View style={{ gap: 12 }} accessibilityLabel="Memuat">
-      {Array.from({ length: count }, (_, i) => <Skeleton key={i} height={height} radius={18} />)}
-    </View>
-  );
+  return <Animated.View accessibilityLabel="Memuat" style={[{ height, borderRadius: 20, backgroundColor: colors.card }, animated]} />;
 }
 
 const styles = StyleSheet.create({
-  notice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 11 },
-  empty: { alignItems: 'center', gap: 6, paddingVertical: 28, paddingHorizontal: 18, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.line },
-  emptyIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 },
+  empty: { alignItems: 'center', gap: 6, paddingVertical: 32, paddingHorizontal: 12 },
+  emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 12 },
 });

@@ -4,38 +4,45 @@ import type { TextStyle, ViewStyle } from 'react-native';
 export const colors = {
   canvas: '#161618',
   card: '#222226',
-  cardRaised: '#2C2C33',
+  raised: '#2C2C33',
+  line: '#3A3A42',
   plum: '#372C44',
-  navy: '#1E1C36',
   white: '#FFFFFF',
   cream: '#FAF8F4',
-  ink: '#111111',
-  muted: '#A8A4B3',
   soft: '#D0CCDC',
-  inkMuted: '#524E5E',
+  muted: '#A8A4B3',
+  ink: '#111111',
+  inkSoft: '#4A4656',
   yellow: '#FFD54F',
-  orange: '#E85D26',
   mint: '#8AE8A8',
+  /** Hanya untuk bidang warna. Teks oranye di latar gelap memakai `coral`. */
+  orange: '#E85D26',
+  coral: '#FF9B71',
   lavender: '#A78BFA',
   lavenderSoft: '#C4B5FD',
-  warningText: '#FF9B71',
-  line: '#343440',
 } as const;
 
 /** Pilihan warna kartu dompet dan kategori. */
-export const ACCENTS = ['#FFD54F', '#8AE8A8', '#E85D26', '#A78BFA', '#60A5FA', '#F472B6'];
+export const ACCENTS: Record<string, string> = {
+  '#E85D26': 'Oranye',
+  '#FFD54F': 'Kuning',
+  '#8AE8A8': 'Hijau',
+  '#60A5FA': 'Biru',
+  '#A78BFA': 'Ungu',
+  '#F472B6': 'Merah muda',
+};
 
 export const fonts = {
   medium: 'PlusJakartaSans_500Medium',
   semibold: 'PlusJakartaSans_600SemiBold',
   bold: 'PlusJakartaSans_700Bold',
   extrabold: 'PlusJakartaSans_800ExtraBold',
-  display: 'Fredoka_700Bold',
+  display: 'Fredoka_600SemiBold',
 } as const;
 
-/** Bayangan tegas khas stiker: digeser, tanpa blur. */
+/** Bayangan tegas khas stiker: digeser, tanpa blur. Hanya untuk kartu utama dan tombol. */
 export const sticker = {
-  sm: { borderWidth: 2, borderColor: colors.ink, boxShadow: '2px 2px 0px #111111' },
+  sm: { borderWidth: 2, borderColor: colors.ink, boxShadow: '3px 3px 0px #111111' },
   md: { borderWidth: 2.5, borderColor: colors.ink, boxShadow: '4px 4px 0px #111111' },
 } satisfies Record<string, ViewStyle>;
 

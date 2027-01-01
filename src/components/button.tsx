@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import type { LucideIcon } from 'lucide-react-native';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, sticker, TOUCH } from '@/theme';
 import { T } from './text';
@@ -9,22 +10,39 @@ const tap = () => {
   if (Platform.OS === 'android') void Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Context_Click);
 };
 
+/** `quiet` dan `danger` polos. Sisanya stiker: satu yang kuning adalah aksi utama layar. */
+const TONES = {
+  primary: { background: colors.yellow, text: colors.ink },
+  mint: { background: colors.mint, text: colors.ink },
+  white: { background: colors.white, text: colors.ink },
+  lavender: { background: colors.lavenderSoft, text: colors.ink },
+  quiet: { background: colors.raised, text: colors.cream },
+  danger: { background: colors.raised, text: colors.coral },
+} as const;
+
 type ButtonProps = {
   label: string;
   onPress: () => void;
-  color?: string;
+  tone?: keyof typeof TONES;
   icon?: LucideIcon;
+  iconColor?: string;
+  /** Gambar sebagai ganti ikon, misalnya logo. */
+  art?: ReactNode;
   loading?: boolean;
   disabled?: boolean;
-  compact?: boolean;
-  style?: StyleProp<ViewStyle>;
+  /** Isi lebar yang tersisa di dalam baris tombol. */
+  fill?: boolean;
   testID?: string;
 };
 
-/** Tombol stiker: saat ditekan, tombol turun menutup bayangannya. */
-export function Button({ label, onPress, color = colors.yellow, icon: Icon, loading, disabled, compact, style, testID }: ButtonProps) {
+const DOUBLE_TAP_MS = 400;
+
+/** Tombol stiker turun menutup bayangannya saat ditekan. */
+export function Button({ label, onPress, tone = 'quiet', icon: Icon, iconColor, art, loading, disabled, fill, testID }: ButtonProps) {
+  const { background, text } = TONES[tone];
+  const flat = tone === 'quiet' || tone === 'danger';
   const blocked = disabled || loading;
-  const ink = color === colors.ink || color === colors.canvas || color === colors.card ? colors.cream : colors.ink;
+  const lastPress = useRef(0);
   return (
     <Pressable
       testID={testID}
@@ -32,78 +50,93 @@ export function Button({ label, onPress, color = colors.yellow, icon: Icon, load
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!blocked, busy: !!loading }}
       disabled={blocked}
-      hitSlop={compact ? 6 : 0}
       onPress={() => {
+        // Ketukan ganda bisa datang sebelum `loading` tampil, padahal menyimpan cukup sekali.
+        const now = Date.now();
+        if (now - lastPress.current < DOUBLE_TAP_MS) return;
+        lastPress.current = now;
         tap();
         onPress();
       }}
-      style={({ pressed }) => [
-        sticker.sm,
-        styles.button,
-        { backgroundColor: color, minHeight: compact ? 38 : TOUCH, paddingHorizontal: compact ? 14 : 20 },
-        pressed && styles.pressed,
-        blocked && !loading && { opacity: 0.55 },
-        style,
-      ]}
+      style={({ pressed }) => [styles.button, !flat && sticker.sm, { backgroundColor: background }, fill && styles.fill, pressed && styles.pressed, disabled && styles.disabled]}
     >
-      {loading ? <ActivityIndicator size="small" color={ink} /> : Icon ? <Icon size={compact ? 15 : 18} color={ink} strokeWidth={2.5} /> : null}
-      <T weight="extrabold" size={compact ? 12.5 : 14.5} color={ink} center style={{ flexShrink: 1 }}>{label}</T>
+      {loading ? <ActivityIndicator size="small" color={text} /> : Icon ? <Icon size={18} color={iconColor ?? text} strokeWidth={2.4} /> : art}
+      <T weight="extrabold" color={text} center style={{ flexShrink: 1 }}>{label}</T>
     </Pressable>
   );
 }
 
-type IconButtonProps = {
-  icon: LucideIcon;
-  label: string;
-  onPress: () => void;
-  color?: string;
-  iconColor?: string;
-  disabled?: boolean;
-  loading?: boolean;
-  testID?: string;
-};
+/** Tombol berdampingan dengan lebar sama. */
+export function ButtonRow({ children }: { children: ReactNode }) {
+  return <View style={styles.row}>{children}</View>;
+}
 
-export function IconButton({ icon: Icon, label, onPress, color = colors.canvas, iconColor = colors.cream, disabled, loading, testID }: IconButtonProps) {
+type IconButtonProps = { icon: LucideIcon; label: string; onPress: () => void; color?: string; background?: string; disabled?: boolean; testID?: string };
+
+export function IconButton({ icon: Icon, label, onPress, color = colors.cream, background = colors.raised, disabled, testID }: IconButtonProps) {
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      disabled={disabled || loading}
-      hitSlop={6}
+      disabled={disabled}
+      hitSlop={4}
       onPress={onPress}
-      style={({ pressed }) => [styles.icon, { backgroundColor: color, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.icon, { backgroundColor: background }, pressed && { opacity: 0.6 }, disabled && styles.disabled]}
     >
-      {loading ? <ActivityIndicator size="small" color={iconColor} /> : <Icon size={17} color={iconColor} strokeWidth={2.4} />}
+      <Icon size={20} color={color} strokeWidth={2.2} />
     </Pressable>
   );
 }
 
-type ChipProps = { label: string; selected: boolean; onPress: () => void; color?: string; style?: StyleProp<ViewStyle>; testID?: string };
+/** Tautan teks kuning di dalam halaman. */
+export function TextLink({ label, onPress, color = colors.yellow, center, testID }: { label: string; onPress: () => void; color?: string; center?: boolean; testID?: string }) {
+  return (
+    <Pressable testID={testID} accessibilityRole="link" hitSlop={8} onPress={onPress} style={({ pressed }) => [styles.link, center && { alignSelf: 'center' }, pressed && { opacity: 0.6 }]}>
+      <T weight="bold" color={color}>{label}</T>
+    </Pressable>
+  );
+}
 
-export function Chip({ label, selected, onPress, color = colors.yellow, style, testID }: ChipProps) {
+type ChipProps = { label: string; selected?: boolean; onPress: () => void; icon?: ReactNode; trailing?: ReactNode; fill?: boolean; testID?: string };
+
+export function Chip({ label, selected = false, onPress, icon, trailing, fill, testID }: ChipProps) {
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      hitSlop={4}
       onPress={onPress}
-      style={[styles.chip, { backgroundColor: selected ? color : colors.canvas }, selected && sticker.sm, style]}
+      style={({ pressed }) => [styles.chip, selected && { backgroundColor: colors.yellow }, fill && styles.fill, pressed && !selected && { opacity: 0.7 }]}
     >
-      <T weight="bold" size={13} color={selected ? colors.ink : colors.cream} center>{label}</T>
+      {icon}
+      <T weight="bold" size={14} color={selected ? colors.ink : colors.cream} numberOfLines={fill ? 2 : 1} center style={{ flexShrink: 1 }}>{label}</T>
+      {trailing}
     </Pressable>
   );
 }
 
-export function ButtonRow({ children }: { children: React.ReactNode }) {
-  return <View style={styles.row}>{children}</View>;
+export type ChipOption<V extends string> = { value: V; label: string; icon?: ReactNode; testID?: string };
+
+/** Pilihan tunggal berbentuk chip. `fill` membaginya rata selebar wadah, untuk 2 sampai 4 pilihan. */
+export function ChipGroup<V extends string>({ options, value, onChange, fill }: { options: readonly ChipOption<V>[]; value: V | null; onChange: (value: V) => void; fill?: boolean }) {
+  return (
+    <View style={fill ? styles.row : styles.wrap}>
+      {options.map((option) => (
+        <Chip key={option.value} testID={option.testID} label={option.label} icon={option.icon} fill={fill} selected={option.value === value} onPress={() => onChange(option.value)} />
+      ))}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 999, paddingVertical: 8 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: TOUCH, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 6, borderWidth: 2, borderColor: 'transparent' },
+  fill: { flex: 1, minWidth: 0, paddingHorizontal: 8 },
   pressed: { transform: [{ translateX: 2 }, { translateY: 2 }], boxShadow: '0px 0px 0px #111111' },
-  icon: { width: 38, height: 38, borderRadius: 13, borderWidth: 2, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 40, paddingHorizontal: 15, borderRadius: 999, borderWidth: 2, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  disabled: { opacity: 0.55 },
+  row: { flexDirection: 'row', gap: 10 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  icon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, maxWidth: '100%', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 4, backgroundColor: colors.raised },
 });

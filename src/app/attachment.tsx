@@ -1,37 +1,41 @@
 import { useLocalSearchParams } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip, IconButton } from '@/components/button';
+import { ChipGroup, IconButton } from '@/components/button';
+import { Notice } from '@/components/feedback';
 import { RemoteImage } from '@/components/icons';
 import { goBack } from '@/components/screen';
 import { T } from '@/components/text';
 import { colors, GUTTER } from '@/theme';
 
-const ZOOMS = [1, 2, 3];
+const ZOOMS = ['1', '2', '3'].map((value) => ({ value, label: `${value}x` }));
 
-export default function Attachment() {
-  const { key } = useLocalSearchParams<{ key: string }>();
+/** Foto struk atau bukti bayar sepenuh layar. */
+export default function AttachmentScreen() {
+  const { key, title = 'Foto' } = useLocalSearchParams<{ key: string; title?: string }>();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const [zoom, setZoom] = useState(1);
-  const frame = height - insets.top - insets.bottom - 130;
+  const [zoom, setZoom] = useState('1');
+  const [failed, setFailed] = useState(!key);
+  const frame = height - insets.top - insets.bottom - 144;
   return (
     <View style={{ flex: 1, backgroundColor: colors.ink, paddingTop: insets.top, paddingBottom: insets.bottom }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: GUTTER }}>
-        <T weight="display" size={20} style={{ flex: 1 }}>Foto Bukti</T>
-        <IconButton icon={X} label="Tutup" color={colors.card} onPress={goBack} />
+      <View style={styles.header}>
+        <T weight="display" size={20} style={{ flex: 1 }}>{title}</T>
+        <IconButton icon={X} label="Tutup" onPress={goBack} testID="attachment-close" />
       </View>
+      {failed ? <View style={{ paddingHorizontal: GUTTER }}><Notice text="Fotonya belum bisa dibuka. Cek koneksimu, lalu buka lagi." testID="attachment-error" /></View> : null}
       <ScrollView style={{ flex: 1 }}>
         <ScrollView horizontal>
-          {key ? <RemoteImage fileKey={key} label="Foto bukti" contain style={{ width: width * zoom, height: frame * zoom }} /> : null}
+          {failed ? null : <RemoteImage fileKey={key} label={title} contain onError={() => setFailed(true)} style={{ width: width * Number(zoom), height: frame * Number(zoom) }} />}
         </ScrollView>
       </ScrollView>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, paddingTop: 10 }}>
-        {ZOOMS.map((z) => <Chip key={z} label={`${z}x`} selected={z === zoom} onPress={() => setZoom(z)} />)}
-      </View>
+      <View style={{ alignSelf: 'center', paddingVertical: 12 }}><ChipGroup options={ZOOMS} value={zoom} onChange={setZoom} /></View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({ header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: GUTTER } });
