@@ -1,23 +1,25 @@
 import { useMutation } from '@tanstack/react-query';
 import Constants from 'expo-constants';
-import { CircleAlert, CircleCheck, Download, HeartHandshake, Link2, LogOut, Mail, Pencil, Users } from 'lucide-react-native';
+import { CircleAlert, CircleCheck, Download, HeartHandshake, Link2, LogOut, Mail, Pencil, RotateCcw, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CoupleArt } from '@/components/brand';
-import { Button, IconButton, TextLink } from '@/components/button';
+import { Button, ButtonRow, IconButton, TextLink } from '@/components/button';
 import { Loading, Notice } from '@/components/feedback';
-import { Toggle } from '@/components/fields';
+import { Field, Input, Toggle } from '@/components/fields';
 import { Avatar } from '@/components/icons';
 import { Line, Menu, MenuLink, MenuRow, Panel } from '@/components/panel';
 import { Screen } from '@/components/screen';
-import { ConfirmSheet } from '@/components/sheet';
+import { ConfirmSheet, Sheet } from '@/components/sheet';
 import { T } from '@/components/text';
+import { resetData } from '@/lib/api';
 import { authClient, linkGoogle, runAuth, useVerifyEmail } from '@/lib/auth';
 import { currentMonth } from '@/lib/format';
 import { open } from '@/lib/nav';
-import { errorText, useApp, useDashboard, useProfile } from '@/lib/queries';
-import { setCoupleMode } from '@/lib/store';
+import { errorText, resetCachedData, useApp, useDashboard, useProfile } from '@/lib/queries';
+import { isResetConfirmed, RESET_CONFIRMATION, resetSuccessMessage } from '@/lib/reset';
+import { getPrefs, openDetail, setCoupleMode, setPrefs, showToast } from '@/lib/store';
 import type { CoupleInfo, User } from '@/lib/types';
 import { colors } from '@/theme';
 
@@ -35,7 +37,7 @@ export default function SettingsScreen() {
   const { user, userId, couple, coupleMode, couplePending, friendRequests } = useApp();
   const home = useDashboard(currentMonth());
   const { data: profile, refetch } = useProfile();
-  const [asking, setAsking] = useState<'hide-couple' | 'logout' | null>(null);
+  const [asking, setAsking] = useState<'hide-couple' | 'logout' | 'reset' | null>(null);
   const google = useMutation({
     mutationFn: async () => {
       await linkGoogle();
@@ -86,8 +88,9 @@ export default function SettingsScreen() {
         </MenuRow>
         <Notice text={errorText(google.error)} testID="settings-google-error" />
       </Menu>
-      <LogoutButton onPress={() => setAsking('logout')} />
+      <AccountActions onReset={() => setAsking('reset')} onLogout={() => setAsking('logout')} />
       <T size={13} color={colors.muted} center>UangKU {Constants.expoConfig?.version}</T>
+      {asking === 'reset' ? <ResetSheet userId={userId} onClose={() => setAsking(null)} /> : null}
       {asking === 'logout' ? <LogoutSheet onClose={() => setAsking(null)} /> : null}
       {asking === 'hide-couple' ? (
         <ConfirmSheet
@@ -113,6 +116,13 @@ export default function SettingsScreen() {
 
 const LogoutButton = ({ onPress }: { onPress: () => void }) => <Button tone="danger" testID="settings-logout-btn" label="Keluar" icon={LogOut} onPress={onPress} />;
 
+const AccountActions = ({ onReset, onLogout }: { onReset: () => void; onLogout: () => void }) => (
+  <ButtonRow>
+    <Button fill tone="danger" testID="settings-reset-btn" label="Reset Data" icon={RotateCcw} onPress={onReset} />
+    <Button fill tone="danger" testID="settings-logout-btn" label="Keluar" icon={LogOut} onPress={onLogout} />
+  </ButtonRow>
+);
+
 const LogoutSheet = ({ onClose }: { onClose: () => void }) => (
   <ConfirmSheet
     testID="logout-confirm"
@@ -123,6 +133,77 @@ const LogoutSheet = ({ onClose }: { onClose: () => void }) => (
     onConfirm={() => runAuth(() => authClient.signOut(), 'Belum berhasil keluar. Coba lagi ya.')}
   />
 );
+
+function ResetSheet({ userId, onClose }: { userId: string; onClose: () => void }) {
+  const [confirmation, setConfirmation] = useState('');
+  const confirmed = isResetConfirmed(confirmation);
+  const reset = useMutation({
+    mutationFn: () => resetData(),
+    onSuccess: (result) => {
+      openDetail(null);
+      setPrefs({
+        lastWallet: {},
+        coupleMode: { ...getPrefs().coupleMode, [userId]: false },
+      });
+      onClose();
+      showToast({ message: resetSuccessMessage(result) });
+      void resetCachedData();
+    },
+  });
+  const submit = () => {
+    if (!confirmed || reset.isPending) return;
+    reset.mutate();
+  };
+  const hint = confirmation.length > 0 && !confirmed
+    ? `Ketik ${RESET_CONFIRMATION} dengan huruf besar semua.`
+    : 'Tindakan ini tidak bisa dibatalkan.';
+  return (
+    <Sheet
+      testID="reset-sheet"
+      title="Reset semua data?"
+      onClose={onClose}
+      locked={reset.isPending}
+      footer={
+        <>
+          <Notice text={errorText(reset.error)} testID="reset-error" />
+          <Button
+            testID="reset-confirm-btn"
+            tone="primary"
+            label={reset.isPending ? 'Mereset data...' : 'Reset Data'}
+            loading={reset.isPending}
+            disabled={!confirmed || reset.isPending}
+            onPress={submit}
+          />
+        </>
+      }
+    >
+      <T color={colors.soft}>
+        Semua transaksi, dompet, kategori, anggaran, dan transaksi rutinmu akan dihapus lalu dikembalikan ke Rp 0 (1 dompet Tunai Rp 0 dan 11 kategori awal).
+      </T>
+      <T color={colors.soft}>
+        Kalau kamu sedang tergabung di Ruang Pasangan, ruang itu ikut diakhiri. Saldo dan catatan pasangan serta temanmu tetap aman.
+      </T>
+      <T color={colors.soft}>Akun, login email atau Google, dan daftar teman tetap aktif.</T>
+      <Field label={`Ketik ${RESET_CONFIRMATION} untuk konfirmasi`} hint={hint}>
+        <Input
+          testID="reset-confirm-input"
+          value={confirmation}
+          onChangeText={(value) => {
+            if (reset.isError) reset.reset();
+            setConfirmation(value);
+          }}
+          placeholder={RESET_CONFIRMATION}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          spellCheck={false}
+          editable={!reset.isPending}
+          returnKeyType="done"
+          onSubmitEditing={submit}
+        />
+      </Field>
+    </Sheet>
+  );
+}
 
 function ProfileCard({ user }: { user: User }) {
   const verify = useVerifyEmail();

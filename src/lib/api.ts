@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 import { sessionHeaders } from './auth';
 import { API_URL } from './config';
-import type { AiResult } from './types';
+import type { AiResult, ResetAccountResponse } from './types';
 import { today } from './format';
 
 export class ApiError extends Error {
@@ -99,6 +99,8 @@ export const transcribeAudio = (file: LocalFile) =>
 export const readTranscript = (transcript: string) => api.post<AiResult>('/api/voice/categorize', { transcript, clientDate: today() });
 
 export const scanReceipt = (file: LocalFile) => postForm<AiResult>('/api/receipt/scan', 'image', file, { clientDate: today() });
+
+export const resetData = () => api.post<ResetAccountResponse>('/api/profile/reset', { confirmation: 'RESET' });
 
 /** Alamat lengkap sebuah lampiran dari kunci penyimpanannya. */
 export function fileUrl(key: string): string {

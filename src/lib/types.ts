@@ -194,6 +194,27 @@ export type RecapResult = {
   preview?: { periodLabel: string; totalIncome: number; totalExpense: number; netCashflow: number };
 };
 
+export type ResetAccountResponse = {
+  ok: true;
+  unlinkedSpaceName: string | null;
+  defaultWallet: {
+    id: string;
+    name: string;
+    type: 'CASH';
+    balance: number;
+    color: string;
+    icon: string;
+  };
+  categoriesCount: number;
+  deleted: {
+    transactions: number;
+    budgets: number;
+    recurring: number;
+    categories: number;
+    wallets: number;
+  };
+};
+
 export type WalletDraft = { tempId: string; name: string; type: Exclude<WalletType, 'SHARED'>; icon: string; color: string; balance: number };
 export type CategoryDraft = { tempId: string; name: string; kind: CategoryKind; icon: string; color: string };
 export type SettlementDraft = {

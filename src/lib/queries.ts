@@ -37,6 +37,13 @@ export function forgetEverything() {
   homeFile.remove();
 }
 
+/** Hapus cache data lama lalu muat ulang query yang aktif setelah reset data akun. */
+export async function resetCachedData() {
+  homeFile.remove();
+  queryClient.removeQueries({ type: 'inactive' });
+  await queryClient.resetQueries({ type: 'active' });
+}
+
 export function useDashboard(month: string) {
   return useQuery({
     queryKey: ['dashboard', month],
