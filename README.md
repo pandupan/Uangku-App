@@ -1,6 +1,6 @@
 # UangKU untuk Android
 
-Aplikasi Android native untuk [UangKU](https://uangku-web.uangku-pandupan.workers.dev). Akun dan datanya sama dengan versi web karena keduanya memakai backend yang sama.
+Aplikasi Android native untuk [UangKU](https://uangku-web.pandu-indietech.workers.dev). Akun dan datanya sama dengan versi web karena keduanya memakai backend yang sama.
 
 ## Isi aplikasi
 
