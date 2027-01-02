@@ -6,7 +6,7 @@ import { authClient, runAuth } from '@/lib/auth';
 import { API_URL } from '@/lib/config';
 
 const FIELDS = [
-  { name: 'name', label: 'Nama panggilan', placeholder: 'Dinda', autoComplete: 'given-name', type: 'text', problem: (value: string) => (value ? (value.length > 100 ? 'Namanya paling panjang 100 karakter.' : null) : 'Isi nama panggilanmu.') },
+  { name: 'name', label: 'Nama panggilan', placeholder: 'Irsa', autoComplete: 'given-name', type: 'text', problem: (value: string) => (value ? (value.length > 100 ? 'Namanya paling panjang 100 karakter.' : null) : 'Isi nama panggilanmu.') },
   { ...EMAIL_FIELD, name: 'email' },
   { name: 'password', label: 'Kata sandi', placeholder: 'Minimal 8 karakter', autoComplete: 'new-password', type: 'password', problem: (value: string) => (value.length < 8 ? 'Kata sandinya minimal 8 karakter.' : null) },
 ] as const;
